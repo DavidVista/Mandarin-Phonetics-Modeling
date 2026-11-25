@@ -140,7 +140,8 @@ class EncoderGeometryTests(unittest.TestCase):
             seal_bundle(root, EXTRACTION_TYPE, identity)
         arguments = {"evaluation_root": evaluation, "experiment_root": experiment, "pins": pins,
                      "exports": exports, "checkpoints": checkpoints, "output": fixture.root / "report",
-                     "tolerance": 1e-12, "source_sha256": "c" * 64, "contrasts": contrasts}
+                     "tolerance": 1e-12, "source_sha256": "c" * 64, "contrasts": contrasts,
+                     "human_agreement": True}
         selected_seeds = checkpoints[models[0]]
         last_seed = seeds[-1]
         selected = selected_seeds.pop(last_seed)
@@ -186,7 +187,7 @@ class EncoderGeometryTests(unittest.TestCase):
             refs = {"experiment": str(experiment), "evaluation": str(evaluation), **runs}
             spec = {"id": "report", "training_runs": runs, "contrasts": contrasts,
                     "representations_root": str(fixture.root / "exports"), "device": "cpu",
-                    "batch_size": 8, "tolerance": 1e-12, "allow_extraction": True}
+                    "batch_size": 8, "tolerance": 1e-12, "allow_extraction": True, "human_agreement": True}
             config = {"encoder_geometry": spec, "paths": {"generated": str(fixture.root / "generated")},
                       "notebooks": {"install_dependencies": False},
                       "evaluation": {"experiment_root": str(experiment), "id": evaluation.name,
@@ -220,8 +221,13 @@ class EncoderGeometryTests(unittest.TestCase):
         else:
             result = run_encoder_geometry(**arguments)
         validate_bundle(result, "encoder_geometry_report")
+        self.assertTrue((result / 'human-agreement/human_agreement.html').is_file())
+        self.assertTrue((result / 'human-agreement/pairs.csv').is_file())
+        self.assertTrue((result / 'tables/comparison_coverage.csv').is_file())
         self.assertEqual(len(list((result / "views").glob("*.js"))), len(seeds) + 1)
-        self.assertEqual(len(list((result / "figures").glob("*.png"))), 2 * len(models) + 3)
+        self.assertEqual(len(list((result / "figures").glob("*.png"))), 2 * len(models) + 4)
+        self.assertTrue((result / 'figures/dimsim-agreement-forest.metadata.json').is_file())
+        self.assertTrue((result / 'human-agreement/figures/human-agreement-forest.png').is_file())
         figure = result / "figures" / "residual-histograms-by-mask"
         self.assertTrue(figure.with_suffix(".png").read_bytes().startswith(b"\x89PNG"))
         self.assertTrue(figure.with_suffix(".eps").read_bytes().startswith(b"%!PS-Adobe"))

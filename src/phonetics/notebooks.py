@@ -263,6 +263,7 @@ for requirement in REQUIREMENTS:
 
     notebook_spec = {key: spec[key] for key in ("id", "device", "batch_size", "tolerance")}
     notebook_spec["diagnostics"] = spec.get("diagnostics", False)
+    notebook_spec["human_agreement"] = spec.get("human_agreement", False)
     if "contrasts" in spec:
         notebook_spec["contrasts"] = spec["contrasts"]
     settings = (

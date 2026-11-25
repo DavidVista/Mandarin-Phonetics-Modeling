@@ -461,3 +461,14 @@ scale = "linear"
 colorbar_label = "Distance"
 color_scale_group = "encoder_cosine"
 colormap = "lilac"
+
+
+[figures.encoder_agreement_forest]
+status = "approved"
+kind = "dotplot"
+name = "Encoder agreement"
+xlabel = "Score"
+ylabel = "Model"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"

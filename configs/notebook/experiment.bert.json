@@ -171,6 +171,7 @@
       "pretrained-bert": {
         "type": "pretrained_bert"
       }
-    }
+    },
+    "human_agreement": true
   }
 }

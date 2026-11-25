@@ -37,7 +37,10 @@ def _progress_step(progress, label):
 def sdk_files():
     root = Path(__file__).parent
     return {p.relative_to(root).as_posix(): p.read_text(encoding='utf-8')
-            for p in sorted(root.rglob('*')) if p.suffix in {'.py', '.toml'}}
+            for p in sorted(root.rglob('*')) if p.suffix in {'.py', '.toml'}} | {
+                p.relative_to(root).as_posix(): p.read_bytes().decode('utf-8')
+                for p in sorted((root / 'research/human_source').glob('*'))
+                if p.suffix in {'.csv', '.json'}}
 
 
 def sdk_hashes(files=None):

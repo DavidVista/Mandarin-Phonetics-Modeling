@@ -1,0 +1,14 @@
+{
+  "source_url": "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC9374885/supplementaryFiles",
+  "archive_bytes": 10607834,
+  "archive_sha256": "1a064bd9098a2ac8a392dd20f6b67c682ec68c9216bd66c48b4c97af8672561f",
+  "appendix_sha256": "fa2b4c1ee3d931ca4075bebcfa9367149b83f729c0d36b652a1501573e66e0c0",
+  "appendix_bytes": 11622416,
+  "extraction": "Microsoft Word COM read-only; tables 2 and 3; S3 lower triangle and final label row",
+  "characters": 34,
+  "pairs": 561,
+  "reading_mismatches": {},
+  "max_rating_difference": 4.814815213194379e-10,
+  "rating_mismatches_at_5e_minus_10": 0,
+  "note": "Original table values are rounded to nine decimal places; existing CSV uses greater precision."
+}

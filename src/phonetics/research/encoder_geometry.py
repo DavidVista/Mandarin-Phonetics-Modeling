@@ -122,7 +122,7 @@ def _write_tables(root, tables, suffix):
 
 
 def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, checkpoints,
-                         output, tolerance, source_sha256, diagnostics=False, contrasts=None):
+                         output, tolerance, source_sha256, diagnostics=False, contrasts=None, human_agreement=False):
     experiment = load_experiment_manifest(experiment_root, pins["experiment"])
     architecture_name = {"char_bilstm": "BiLSTM", "bert": "BERT"}[
         experiment["identity"]["config"]["architecture"]["encoder"]["type"]]
@@ -196,6 +196,9 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
                                        for model, selections in checkpoints.items()}}
     report_identity["polyphony_policy"] = {**POLICY, "tolerance": tolerance}
     report_identity["deterministic_sources"] = [m for m in models if m == "pretrained-bert"]
+    if human_agreement:
+        from .human_agreement import POLICY as HUMAN_POLICY
+        report_identity['human_agreement'] = {**HUMAN_POLICY, 'tolerance': tolerance}
     if explicitly_configured:
         report_identity["contrasts"] = [list(pair) for pair in contrasts]
     target = Path(output).resolve()
@@ -208,6 +211,8 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
         return target
     generators = {model: read_export(model) for model in models}
     all_tables = defaultdict(list)
+    human_rows, human_pairs, human_coverage = [], [], []
+    primary_coverage = []
     coverage = []
     protocol = load_protocol()
     histogram_spec = protocol.figure(FIGURE_ID)
@@ -329,6 +334,21 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
             tables["shared_character_residual"] = list(
                 shared_pair_residuals(counts, mask, distances, systems, residual_eligible)
             )
+            from .human_agreement import coverage_rows
+            primary_coverage.extend(dict(seed=seed, **row) for row in coverage_rows(tables))
+            if human_agreement:
+                from .human_agreement import evaluate, load_source
+                hrows, hpairs = evaluate(labels, distances, systems, seed=seed, tolerance=tolerance)
+                human_rows.extend(hrows)
+                human_pairs.extend(hpairs)
+                human_readings = set(load_source()[0].values())
+                for model in models:
+                    eligible = [r for r in retained if r['pinyin'] in human_readings]
+                    human_coverage.append(dict(system=model, seed=seed,
+                        readings=len({r['pinyin'] for r in eligible}),
+                        characters=len({r['character'] for r in eligible}), occurrences=len(eligible),
+                        excluded_unk=sum(bool(unknown_by_seed[seed][i]) for i, r in enumerate(occurrences)
+                                         if r['pinyin'] in human_readings)))
             if diagnostics:
                 diagnostic_rows["coverage"].append(
                     {"seed": seed, "population": "primary", "syllables": len(labels),
@@ -405,5 +425,18 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
         render_geometry_figures(stage / "figures", labels, means, map_sum, summary,
                                 systems=systems, provenance={"source_digest": content_hash(report_identity)},
                                 architecture=architecture_name)
+        from .human_agreement import publish_primary_coverage
+        publish_primary_coverage(stage, None, tolerance=tolerance, rows=primary_coverage)
+        from ..visualization.agreement_forests import primary_scores, render_forest
+        render_forest(stage / 'figures', primary_scores(summary), models=models,
+            architecture=architecture_name, reference='DIMSIM', seeds=seeds,
+            support=f'Primary inventory · {len(labels)} tonal readings · {len(seeds)} seeds',
+            provenance={'source_digest': content_hash(report_identity), 'inputs': report_identity})
+        if human_agreement:
+            from .human_agreement import publish
+            publish(stage / 'human-agreement', human_rows, human_pairs, systems=systems, seeds=seeds,
+                    title=architecture_name, tolerance=tolerance, inputs=report_identity,
+                    deterministic=['DIMSIM', *report_identity['deterministic_sources']], model_coverage=human_coverage,
+                    forests=True)
         seal_bundle(stage, "encoder_geometry_report", report_identity)
     return target

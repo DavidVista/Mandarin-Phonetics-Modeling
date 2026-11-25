@@ -21,7 +21,7 @@ PATH_FIELDS = {
 PARAMETERS = {
     'dimsim-distribution': set(),
     'dimsim-parser-alignment': {'seed', 'bootstrap_replicates', 'confidence', 'atol', 'rtol'},
-    'reference-geometry': {'tolerance', 'base_manifest_sha256', 'base_model'},
+    'reference-geometry': {'tolerance', 'base_manifest_sha256', 'base_model', 'human_agreement'},
     'dimsim-human-agreement': {'source_sha256'},
     'training-visualization': {'training_runs', 'summary_run_id', 'mode'},
     'training-report': {'training_runs'},
@@ -44,6 +44,8 @@ def resolve_parameters(name, parameters, resolve):
     if set(parameters) - allowed or not paths <= set(parameters):
         raise ValueError(f'invalid {name} parameters; allowed keys: {sorted(allowed)}')
     result = copy.deepcopy(parameters)
+    if name == 'reference-geometry' and type(result.get('human_agreement', False)) is not bool:
+        raise ValueError('reference human_agreement must be a boolean')
     if name == 'dimsim-human-agreement':
         from .evaluation.geometry_bundle import _manifest_pin
         _manifest_pin(result.get('source_sha256'))

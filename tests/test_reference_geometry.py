@@ -103,7 +103,7 @@ class ReferenceGeometryTests(unittest.TestCase):
             "output_root": str(fixture.root / "evaluations"), "excluded_pinyin": [],
             "exclusion_source": {"run_id": "fixture", "manifest_sha256": "a" * 64},
         })
-        params = {"evaluation_root": str(evaluation), "tolerance": 1e-12}
+        params = {"evaluation_root": str(evaluation), "tolerance": 1e-12, "human_agreement": True}
         for index, (key, identifier) in enumerate(_MODELS.items()):
             root = fixture.root / key
             (root / "reports").mkdir(parents=True)
@@ -127,6 +127,9 @@ class ReferenceGeometryTests(unittest.TestCase):
         result = run_workflow(workflow, fixture.root / "reports")
         self.assertEqual(run_workflow(workflow, fixture.root / "reports"), result)
         artifacts = validate_workflow_result(result)["artifacts"]
+        self.assertIn('human-agreement/human_agreement.html', artifacts)
+        self.assertIn('human-agreement/results.json', artifacts)
+        self.assertIn('tables/comparison_coverage.csv', artifacts)
         for path in ("reference_geometry.html", "tables/same_mask_agreement.csv", "tables/same_mask_breakdown.csv"):
             self.assertIn(path, artifacts)
         page = (result / "reference_geometry.html").read_text(encoding="utf-8")

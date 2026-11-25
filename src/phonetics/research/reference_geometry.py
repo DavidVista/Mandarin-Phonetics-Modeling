@@ -175,3 +175,10 @@ def run_reference_geometry(root, parameters, pins):
     render_page(root / "reference_geometry.html", common, [components[label] for label in common],
                 distances, maps, tables, evaluation_id=identity["evaluation_id"],
                 excluded=identity["excluded_pinyin"], tolerance=tolerance)
+    from .human_agreement import publish_primary_coverage
+    publish_primary_coverage(root, tables, tolerance=tolerance)
+    if parameters.get('human_agreement', False):
+        from .human_agreement import evaluate, publish
+        rows, pair_rows = evaluate(common, distances, SYSTEMS, seed=0, tolerance=tolerance)
+        publish(root / 'human-agreement', rows, pair_rows, systems=SYSTEMS, seeds=[0],
+                title='Reference models', tolerance=tolerance, inputs=pins, deterministic=SYSTEMS)

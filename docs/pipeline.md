@@ -390,3 +390,60 @@ Static PNG/EPS exports include connected mask coefficients with sample SD, resid
 Only source code, config, lock and tests belong in Git. `generated/notebooks/`, `generated/jobs/` and `generated/state/` are ignored. The workspace has one generation script, `meta/tools/generate_notebooks.py`, delegating to the same `phonetics generate-notebooks` command.
 
 Local contract tests do not prove successful ML training, GPU equivalence or execution on Kaggle/macOS/Linux. Those runs require their selected environments and inputs. Source bundles, existing embeddings, current datasets and historical archives are not relocated by this change.
+
+
+## Human agreement diagnostics
+
+Set `human_agreement: true` in `encoder_geometry` or in the parameters of a
+`reference-geometry` analysis job. The local and notebook BiLSTM/BERT profiles
+enable it. This is part of the geometry step, not a separate pipeline stage.
+The verified Li et al. (2022) CSVs are packaged with the SDK; report execution
+requires neither a download nor Word. The original standalone DIMSIM workflow
+remains available.
+
+Each geometry result contains a separate `human-agreement/human_agreement.html`
+with embedded data and accompanying metrics, summary and pair CSVs and a
+provenance JSON. Reference, BiLSTM and BERT results remain separate packages.
+The diagnostic covers only nonzero-initial syllables: nominally 378 character
+pairs and 91 aggregated pairs of distinct tonal readings. Missing readings are
+removed on common support and reported; nominal sample labels do not promise
+complete coverage. No evaluation-bundle expansion or additional extraction is
+required. Use new report IDs after changing the source/configuration.
+
+The diagnostic uses syllable-level distances in both samples. Identical
+readings receive zero self-distance in the diagnostic projection, including
+for contextual encoders. This does not alter the primary matrix diagonal,
+which estimates distances between distinct occurrences. Human reference ties
+are excluded at the configured tolerance; model ties receive half credit.
+Triples have distinct objects and an unordered candidate pair. Same mask
+Others includes 111 for distinct characters with identical readings.
+Across-seed metrics are means and sample SD of seedwise metrics, not metrics
+of the average matrix. Fixed DIMSIM/pretrained sources have no seed SD.
+These descriptive diagnostics provide no significance test or independent
+sample interpretation of repeated pairs/triples.
+
+Both primary geometry pages also include comparison coverage and
+`tables/comparison_coverage.csv`: total triples to comparisons after reference
+ties, for Controlled match, Trade-off, Same mask, 000 and Others. Counts are
+shown per seed and are not pooled across seeds. Primary Full Match support
+remains distinct from human comparisons, which introduce no self-ratings.
+
+
+Encoder reports export `figures/dimsim-agreement-forest.{png,eps,csv}` and
+Human diagnostics export `human-agreement/figures/human-agreement-forest.{png,eps,csv}`.
+Each figure also has a metadata JSON with the input provenance, model order,
+stable model colours and numerical means/SDs. Human forests always use the
+378-pair sample; the interactive tables retain both samples. The six panels
+show Spearman, Controlled match, Trade-off, Same mask, 000 and Others.
+Intervals are one sample SD across training seeds, not confidence intervals;
+pretrained sources are fixed. Grey dotted lines indicate neutral 50% agreement
+on agreement panels, and dark dashed lines mark DIMSIM versus Human.
+Panel axis ranges adapt to the displayed values. Colours use the shared
+`system_color` mapping across architectures and reference types.
+Reference Human HTML has no seed/across-seed selector; encoder pages retain it.
+
+Forest plots are exported as report artifacts only; HTML pages do not embed them.
+
+Human summary CSV/JSON uses `valid_seed_views` for the number of aligned views
+with a defined metric. It is not a count of independent runs for fixed DIMSIM
+or pretrained BERT sources. These fixed sources have no seed SD.

@@ -114,7 +114,8 @@
           "processor": "facebook/wav2vec2-base",
           "revision": "0b5b8e868dd84f03fd87d01f9c4ff0f080fecfe8",
           "sample_rate": 16000
-        }
+        },
+        "human_agreement": true
       }
     },
     {
@@ -218,6 +219,7 @@
         "components-acoustic-lambda-1",
         "syllable-acoustic-lambda-1"
       ]
-    ]
+    ],
+    "human_agreement": true
   }
 }

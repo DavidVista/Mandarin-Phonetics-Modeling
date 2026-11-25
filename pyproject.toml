@@ -27,3 +27,4 @@ include = ["phonetics*"]
 
 [tool.setuptools.package-data]
 "phonetics.visualization" = ["*.toml"]
+"phonetics.research" = ["human_source/*.csv", "human_source/*.json"]

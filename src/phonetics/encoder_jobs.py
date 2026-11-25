@@ -12,10 +12,12 @@ from .execution import safe_id
 
 def resolve_encoder_config(spec, resolve):
     required = {"id", "training_runs", "representations_root", "device", "batch_size", "tolerance"}
-    if not isinstance(spec, dict) or not required <= set(spec) <= required | {"diagnostics", "contrasts", "allow_extraction", "execution", "representation_sources", "input_manifest_sha256"}:
+    if not isinstance(spec, dict) or not required <= set(spec) <= required | {"human_agreement", "diagnostics", "contrasts", "allow_extraction", "execution", "representation_sources", "input_manifest_sha256"}:
         raise ValueError("encoder_geometry requires id, training_runs, representations_root, device, batch_size and tolerance")
     if type(spec.get("diagnostics", False)) is not bool:
         raise ValueError("encoder diagnostics must be a boolean")
+    if type(spec.get("human_agreement", False)) is not bool:
+        raise ValueError("encoder human_agreement must be a boolean")
     if type(spec.get("allow_extraction", False)) is not bool:
         raise ValueError("encoder allow_extraction must be a boolean")
     if spec.get("execution", "local") not in ("local", "notebook"):
@@ -245,4 +247,5 @@ def run_encoder_workflow(*, refs, pins, spec, reports_root, source_sha256, allow
                                 pins=pins, exports=exports, checkpoints=checkpoints,
                                 output=Path(reports_root) / spec["id"],
                                 tolerance=spec["tolerance"], source_sha256=source_sha256,
-                                diagnostics=spec.get("diagnostics", False), contrasts=spec.get("contrasts"))
+                                diagnostics=spec.get("diagnostics", False), contrasts=spec.get("contrasts"),
+                                human_agreement=spec.get("human_agreement", False))
