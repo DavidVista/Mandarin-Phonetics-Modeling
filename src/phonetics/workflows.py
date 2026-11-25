@@ -12,7 +12,6 @@ from .bundles import content_hash, seal_bundle, staging_directory, validate_bund
 PATH_FIELDS = {
     'dimsim-distribution': {'evaluation_root'},
     'dimsim-parser-alignment': set(),
-    'dimsim-human-agreement': {'input_root'},
     'reference-geometry': {'base_root', 'zh_cn_root', 'evaluation_root'},
     'training-visualization': set(),
     'training-report': set(),
@@ -22,7 +21,6 @@ PARAMETERS = {
     'dimsim-distribution': set(),
     'dimsim-parser-alignment': {'seed', 'bootstrap_replicates', 'confidence', 'atol', 'rtol'},
     'reference-geometry': {'tolerance', 'base_manifest_sha256', 'base_model', 'human_agreement'},
-    'dimsim-human-agreement': {'source_sha256'},
     'training-visualization': {'training_runs', 'summary_run_id', 'mode'},
     'training-report': {'training_runs'},
     'evaluation-visualization': {'derived_run_ids', 'derived_mode'},
@@ -46,9 +44,6 @@ def resolve_parameters(name, parameters, resolve):
     result = copy.deepcopy(parameters)
     if name == 'reference-geometry' and type(result.get('human_agreement', False)) is not bool:
         raise ValueError('reference human_agreement must be a boolean')
-    if name == 'dimsim-human-agreement':
-        from .evaluation.geometry_bundle import _manifest_pin
-        _manifest_pin(result.get('source_sha256'))
     if name == 'reference-geometry' and 'base_model' in result:
         from .preparation.config import validate_model_config
         result['base_model'] = validate_model_config(result['base_model'])
@@ -137,11 +132,6 @@ def _verify_files(root):
 def workflow_pins(workflow):
     pins = {}
     for name, path in _inputs(workflow).items():
-        if workflow['workflow'] == 'dimsim-human-agreement':
-            from .research.dimsim_human_agreement import read_human_source
-            _, pin = read_human_source(Path(path), workflow['parameters']['source_sha256'])
-            pins[name] = pin
-            continue
         if workflow['workflow'] == 'reference-geometry' and name == 'base_root':
             manifest_path = Path(path) / 'manifest.json'
             if not manifest_path.is_file():
@@ -240,10 +230,6 @@ def _dispatch(workflow, project_root, pins):
             lines.extend(['## Learning curves', '', *(f'- [{path.stem}]({path.name})' for path in outputs), ''])
         report.write_text('\n'.join(lines), encoding='utf-8')
         return report
-    if name == 'dimsim-human-agreement':
-        from .research.dimsim_human_agreement import run_human_agreement
-        return run_human_agreement(params['input_root'], project_root / 'human-agreement',
-                                   expected_source_sha256=pins['input_root'])
     if name in ('dimsim-distribution', 'dimsim-parser-alignment'):
         for key in _path_fields(name, params):
             params[key] = Path(params[key])

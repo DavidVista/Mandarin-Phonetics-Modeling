@@ -127,14 +127,6 @@
       "id": "bilstm-final-dimsim-parsing",
       "workflow": "dimsim-parser-alignment",
       "parameters": {}
-    },
-    {
-      "id": "bilstm-final-dimsim-human-agreement",
-      "workflow": "dimsim-human-agreement",
-      "parameters": {
-        "input_root": "../../datasets/dimsim-human-agreement/li-2022-v1",
-        "source_sha256": "66699e0adce2e792aef3faa2975421653ca4f0caba53b08dad0ca5c19fe78250"
-      }
     }
   ],
   "notebooks": {

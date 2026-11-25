@@ -157,23 +157,16 @@ nonzero-initial syllable-pair table. It publishes the retained figures and
 tables, plus `tables/descriptive_summary.json` with quantiles, overlap masks,
 peak and tail diagnostics, segment-pair reweighting and clustering.
 
-The standalone human agreement command uses the local transcription of
-Li et al. (2022), Appendix S1, Tables S2 and S3. The CSVs were recovered from
-the existing pilot transcription, without an independent comparison to the
-publisher appendix during packaging. The command verifies the CSV hashes in
-`source.json`, transforms mean similarity into distance as `8 - similarity`,
-and evaluates original DIMSIM (A). Install the project's `analysis` extra
-for DIMSIM and SciPy.
+Human agreement diagnostics are generated within reference geometry and encoder
+geometry when `human_agreement` is enabled. There is no standalone ratings step.
+Both reports compare syllable distances with Li et al. (2022) on the 378/91
+nonzero-initial subsets; install the project's `analysis` extra.
 
-```sh
-phonetics dimsim-human-agreement --input datasets/dimsim-human-agreement/li-2022-v1 --output outputs/dimsim-human-agreement/li-2022-v1
-```
-
-The output contains `pairs.csv`, `summary.csv` and a manifest. The summary gives
-Spearman correlations for all character pairs, character pairs with two
-nonzero initials, and unique pairs of distinct tonal readings in that
-nonzero-initial subset. The last slice averages human distances over character
-pairs sharing the same reading pair.
+The canonical input is `datasets/phonology-rating-similarity/li-2022-v1/`.
+It contains readings, similarity ratings, source hashes, and independent
+appendix-verification metadata. Portable SDKs and wheel builds automatically
+copy these files into `research/human_source`; this generated resource is not
+maintained separately. Runtime does not download or parse Word documents.
 
 Other available analysis jobs:
 
@@ -398,8 +391,8 @@ Set `human_agreement: true` in `encoder_geometry` or in the parameters of a
 `reference-geometry` analysis job. The local and notebook BiLSTM/BERT profiles
 enable it. This is part of the geometry step, not a separate pipeline stage.
 The verified Li et al. (2022) CSVs are packaged with the SDK; report execution
-requires neither a download nor Word. The original standalone DIMSIM workflow
-remains available.
+requires neither a download nor Word. DIMSIM is evaluated alongside the other
+systems by the shared geometry diagnostic.
 
 Each geometry result contains a separate `human-agreement/human_agreement.html`
 with embedded data and accompanying metrics, summary and pair CSVs and a

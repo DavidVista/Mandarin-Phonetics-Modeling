@@ -10,11 +10,10 @@ import math
 import numpy as np
 from scipy.stats import spearmanr
 
-from .dimsim_human_agreement import read_human_source, _read_csv
+from .rating_source import SOURCE_PIN, read_human_source, read_source_csv, source_root
 from ..pinyin import parse_components, validate_canonical_label
 from ..evaluation.reference_geometry import component_masks
 
-SOURCE_PIN = '66699e0adce2e792aef3faa2975421653ca4f0caba53b08dad0ca5c19fe78250'
 CASES = ('All triples', 'Controlled match', 'Trade-off', 'Same mask', 'Same mask 000', 'Same mask others')
 POLICY = {
     'source_sha256': SOURCE_PIN, 'samples': ['378', '91'],
@@ -58,16 +57,16 @@ def publish_primary_coverage(root, tables, *, tolerance, rows=None):
 
 
 def load_source():
-    root = Path(__file__).with_name('human_source')
+    root = source_root()
     source, pin = read_human_source(root, SOURCE_PIN)
     readings = {}
-    for row in _read_csv(root, source, 'readings.csv', ['character', 'pinyin']):
+    for row in read_source_csv(root, source, 'readings.csv', ['character', 'pinyin']):
         c, p = row['character'], validate_canonical_label(row['pinyin'])
         if len(c) != 1 or c in readings:
             raise ValueError('invalid human reading identity')
         readings[c] = p
     scores = {}
-    for row in _read_csv(root, source, 'similarity.csv', ['character_a', 'character_b', 'human_similarity']):
+    for row in read_source_csv(root, source, 'similarity.csv', ['character_a', 'character_b', 'human_similarity']):
         a, b = sorted((row['character_a'], row['character_b']))
         value = float(row['human_similarity'])
         if a == b or a not in readings or b not in readings or (a, b) in scores or not 1 <= value <= 7:
@@ -188,7 +187,7 @@ def publish(root, rows, pairs, *, systems, seeds, title, tolerance, inputs, dete
     with (root/'summary.csv').open('w', encoding='utf-8', newline='') as f:
         w=csv.DictWriter(f,fieldnames=list(summaries[0]));w.writeheader();w.writerows(summaries)
     _, _, source = load_source()
-    verification = json.loads(Path(__file__).with_name('human_source').joinpath('verification.json').read_text(encoding='utf-8'))
+    verification = json.loads(source_root().joinpath('verification.json').read_text(encoding='utf-8'))
     payload = dict(policy=POLICY, source=source, source_verification=verification, systems=list(systems), seeds=list(seeds),
         deterministic=list(deterministic), title=title, tolerance=tolerance, inputs=inputs,
         metrics=rows, summary=summaries, model_coverage=list(model_coverage))

@@ -20,7 +20,7 @@ PREPARATION_LABELS = dict(zip(PREPARATION, (
     'Prepare acoustic targets', 'Assemble prepared data', 'Build experiment bundle',
 )))
 WORKFLOWS = {'dimsim-distribution', 'dimsim-parser-alignment', 'reference-geometry',
-             'training-visualization', 'evaluation-visualization', 'training-report', 'dimsim-human-agreement'}
+             'training-visualization', 'evaluation-visualization', 'training-report'}
 
 
 @contextmanager
@@ -35,12 +35,13 @@ def _progress_step(progress, label):
 
 
 def sdk_files():
+    from .research.rating_source import SOURCE_FILES, source_root
     root = Path(__file__).parent
+    ratings = source_root()
     return {p.relative_to(root).as_posix(): p.read_text(encoding='utf-8')
             for p in sorted(root.rglob('*')) if p.suffix in {'.py', '.toml'}} | {
-                p.relative_to(root).as_posix(): p.read_bytes().decode('utf-8')
-                for p in sorted((root / 'research/human_source').glob('*'))
-                if p.suffix in {'.csv', '.json'}}
+                'research/human_source/' + name: (ratings / name).read_bytes().decode('utf-8')
+                for name in SOURCE_FILES}
 
 
 def sdk_hashes(files=None):

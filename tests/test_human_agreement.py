@@ -3,6 +3,7 @@ import itertools
 import json
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
 
@@ -60,15 +61,51 @@ class HumanAgreementTests(unittest.TestCase):
         with self.assertRaises(ValueError): evaluate(labels,[d],['m'],seed=0,tolerance=1e-12)
 
     def test_offline_sdk_preserves_source_bytes_and_canonical_copy(self):
-        from phonetics.research.dimsim_human_agreement import read_human_source
+        from phonetics.research.rating_source import read_human_source
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)
             for name,body in sdk_files().items():
                 if name.startswith('research/human_source/'):
                     target=root/Path(name).name;target.write_bytes(body.encode('utf-8'))
-                    original=PROJECT/'datasets/dimsim-human-agreement/li-2022-v1'/target.name
-                    if original.exists(): self.assertEqual(original.read_bytes(),target.read_bytes())
+                    original=PROJECT/'datasets/phonology-rating-similarity/li-2022-v1'/target.name
+                    self.assertEqual(original.read_bytes(),target.read_bytes())
             self.assertEqual(read_human_source(root,SOURCE_PIN)[1],SOURCE_PIN)
+
+    def test_generated_sdk_loads_ratings_without_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name, body in sdk_files().items():
+                target = root/'phonetics'/name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(body.encode('utf-8'))
+            result = subprocess.run([sys.executable, '-I', '-c',
+                'import sys; sys.path.insert(0, sys.argv[1]); '
+                'from phonetics.research.human_agreement import load_source; '
+                'from phonetics.research.rating_source import source_root; '
+                'r,s,_=load_source(); assert len(r)==34 and len(s)==561; '
+                'assert source_root().name=="human_source"', str(root)],
+                cwd=root, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_active_profiles_use_geometry_diagnostics_only(self):
+        from phonetics.pipeline import load_config
+        from phonetics.execution import WORKFLOWS
+        from phonetics.workflows import PATH_FIELDS, PARAMETERS
+        legacy = 'dimsim-human-agreement'
+        self.assertNotIn(legacy, WORKFLOWS)
+        self.assertNotIn(legacy, PATH_FIELDS)
+        self.assertNotIn(legacy, PARAMETERS)
+        for profile in ('local', 'notebook'):
+            for architecture in ('bilstm', 'bert'):
+                path = PROJECT/f'configs/{profile}/experiment.{architecture}.json'
+                load_config(path)
+                config = json.loads(path.read_text(encoding='utf-8'))
+                self.assertTrue(config['encoder_geometry']['human_agreement'])
+                jobs = config['analysis']
+                self.assertNotIn(legacy, [job['workflow'] for job in jobs])
+                if architecture == 'bilstm':
+                    reference = next(job for job in jobs if job['workflow']=='reference-geometry')
+                    self.assertTrue(reference['parameters']['human_agreement'])
 
     def test_publish_offline_page_and_seed_summary(self):
         labels=self.source()

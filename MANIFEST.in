@@ -1,0 +1,2 @@
+include datasets/phonology-rating-similarity/li-2022-v1/*.csv
+include datasets/phonology-rating-similarity/li-2022-v1/*.json
