@@ -13,17 +13,13 @@ PATH_FIELDS = {
     'dimsim-distribution': {'evaluation_root'},
     'dimsim-parser-alignment': set(),
     'reference-geometry': {'base_root', 'zh_cn_root', 'evaluation_root'},
-    'training-visualization': set(),
     'training-report': set(),
-    'evaluation-visualization': {'anchor_q_output', 'dimsim_output', 'random_control_output', 'bundle_path'},
 }
 PARAMETERS = {
     'dimsim-distribution': set(),
     'dimsim-parser-alignment': {'seed', 'bootstrap_replicates', 'confidence', 'atol', 'rtol'},
     'reference-geometry': {'tolerance', 'base_manifest_sha256', 'base_model', 'human_agreement'},
-    'training-visualization': {'training_runs', 'summary_run_id', 'mode'},
     'training-report': {'training_runs'},
-    'evaluation-visualization': {'derived_run_ids', 'derived_mode'},
 }
 
 
@@ -37,6 +33,8 @@ def _path_fields(name, parameters):
 
 
 def resolve_parameters(name, parameters, resolve):
+    if name not in PATH_FIELDS:
+        raise ValueError(f'Unsupported workflow: {name}')
     paths = _path_fields(name, parameters)
     allowed = paths | PARAMETERS[name]
     if set(parameters) - allowed or not paths <= set(parameters):
@@ -56,37 +54,21 @@ def resolve_parameters(name, parameters, resolve):
         base, zh_cn = (Path(result[key]) for key in ('base_root', 'zh_cn_root'))
         if base.is_relative_to(zh_cn) or zh_cn.is_relative_to(base):
             raise ValueError('reference and training acoustic targets require separate directories')
-    if name == 'training-visualization':
-        if set(result) != allowed or result['mode'] not in ('prepare', 'reuse'):
-            raise ValueError('training visualization requires training_runs, summary_run_id and mode')
-        if result['mode'] == 'reuse':
-            raise ValueError('config-driven training visualization currently supports prepare; use the SDK for explicit summary reuse')
-        from .execution import safe_id
-        safe_id(result['summary_run_id'])
-    if name in ('training-visualization', 'training-report'):
+    if name == 'training-report':
         runs = result.get('training_runs')
         if not isinstance(runs, dict):
             raise ValueError('training_runs must map model IDs to explicit run directories')
-        if name == 'training-report':
-            from .objectives import canonical_model_id
-            if not runs or any(canonical_model_id(model) != model for model in runs):
-                raise ValueError('training report requires canonical model IDs')
+        from .objectives import canonical_model_id
+        if not runs or any(canonical_model_id(model) != model for model in runs):
+            raise ValueError('training report requires canonical model IDs')
         result['training_runs'] = {key: resolve(value) for key, value in runs.items()}
-    if name == 'evaluation-visualization':
-        if not {'derived_run_ids', 'derived_mode'} <= set(result) or result['derived_mode'] != 'prepare':
-            raise ValueError('config-driven evaluation visualization requires explicit derived_run_ids and prepare mode')
-        if not isinstance(result['derived_run_ids'], dict) or set(result['derived_run_ids']) != {'interpretation', 'presentation_data'}:
-            raise ValueError('derived_run_ids requires interpretation and presentation_data')
-        from .execution import safe_id
-        for value in result['derived_run_ids'].values():
-            safe_id(value)
     return result
 
 
 def _inputs(workflow):
     params = workflow['parameters']
     result = {k: params[k] for k in sorted(_path_fields(workflow['workflow'], params))}
-    if workflow['workflow'] in ('training-visualization', 'training-report'):
+    if workflow['workflow'] == 'training-report':
         result.update({'training:' + k: p for k, p in params['training_runs'].items()})
     return result
 
@@ -101,7 +83,7 @@ def workflow_contract(workflow):
             if not isinstance(params[field], str) or not params[field]:
                 raise ValueError('workflow input locations must be nonempty strings')
             params[field] = {'input': field}
-        if name in ('training-visualization', 'training-report'):
+        if name == 'training-report':
             if not isinstance(params['training_runs'], dict) or any(not isinstance(p, str) or not p for p in params['training_runs'].values()):
                 raise ValueError('training input locations must be a path mapping')
             params['training_runs'] = {model: {'input': 'training:' + model} for model in params['training_runs']}
@@ -171,7 +153,6 @@ def package_workflow(workflow, destination):
 
 
 def _dispatch(workflow, project_root, pins):
-    from .execution import sdk_hashes
     name = workflow['workflow']
     params = copy.deepcopy(workflow['parameters'])
     if name == 'training-report':
@@ -240,16 +221,7 @@ def _dispatch(workflow, project_root, pins):
         else:
             from .research.dimsim_parser_alignment import DimsimParserAlignmentConfig as Config, run_dimsim_parser_alignment as run
         return run(Config(project_root=Path(project_root), run_id=workflow['id'], **params))
-    sources = sdk_hashes()
-    params.update(source_hashes=sources, source_digest=content_hash(sources))
-    if name == 'training-visualization':
-        from .visualization.training import run_training_visualization
-        params['training_runs'] = {model: {'path': path, 'manifest_sha256': sha256_file(Path(path) / 'manifest.json')}
-                                   for model, path in params['training_runs'].items()}
-        return run_training_visualization(project_root, workflow['id'], **params)
-    from .visualization.evaluation_workflow import run_complete_evaluation_report
-    params['bundle_manifest_sha256'] = sha256_file(Path(params['bundle_path']) / 'manifest.json')
-    return run_complete_evaluation_report(project_root, workflow['id'], **params)
+    raise ValueError(f'Unsupported workflow: {name}')
 
 
 def validate_workflow_result(path):

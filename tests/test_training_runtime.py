@@ -2,24 +2,51 @@
 import ast
 import math
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 from pathlib import Path
 PROJECT=Path(__file__).resolve().parents[1]
 SOURCE=PROJECT/"src/phonetics"
 
 class TrainingStaticContractTests(unittest.TestCase):
     def test_runtime_sources_parse_and_remove_legacy_objective_protocol(self):
-        for name in ("model.py", "data.py", "metrics.py", "training.py", "reproducibility.py", "evaluation/encoders.py"):
+        for name in ("model.py", "data.py", "metrics.py", "training.py", "reproducibility.py", "evaluation/encoder_extraction.py"):
             source = (SOURCE / name).read_text(encoding="utf-8")
             ast.parse(source)
         model = (SOURCE / "model.py").read_text(encoding="utf-8")
         training = (SOURCE / "training.py").read_text(encoding="utf-8")
         metrics = (SOURCE / "metrics.py").read_text(encoding="utf-8")
         self.assertIn("parse_model_id", model)
-        self.assertIn("weight_decay=0.0", training)
-        self.assertIn("torch.optim.Adam(", training)
-        self.assertNotIn("AdamW", training)
         self.assertNotIn("mse_only", metrics)
         self.assertNotIn("gradient clipping", training.lower())
+
+    def test_optimizer_uses_configured_type_learning_rate_and_weight_decay(self):
+        tree = ast.parse((SOURCE / "training.py").read_text(encoding="utf-8"))
+        assignments = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and len(node.targets) == 1:
+                target = node.targets[0]
+                if isinstance(target, ast.Name) and target.id in {"settings", "optimizer_type", "optimizer"}:
+                    self.assertNotIn(target.id, assignments)
+                    assignments[target.id] = node
+        code = compile(ast.Module(body=[assignments[name] for name in
+                       ("settings", "optimizer_type", "optimizer")], type_ignores=[]),
+                       "optimizer-contract", "exec")
+        for name, learning_rate, weight_decay in (("Adam", 0.003, 0.0), ("AdamW", 0.00002, 0.01)):
+            with self.subTest(optimizer=name):
+                adam, adamw = Mock(), Mock()
+                parameters = object()
+                model = SimpleNamespace(parameters=Mock(return_value=parameters))
+                namespace = {"torch": SimpleNamespace(optim=SimpleNamespace(Adam=adam, AdamW=adamw)),
+                             "model": model, "config": {"training": {
+                                 "optimizer": name, "learning_rate": learning_rate,
+                                 "weight_decay": weight_decay}}}
+                exec(code, namespace)
+                selected, unused = (adam, adamw) if name == "Adam" else (adamw, adam)
+                model.parameters.assert_called_once_with()
+                selected.assert_called_once_with(parameters, lr=learning_rate, weight_decay=weight_decay)
+                unused.assert_not_called()
+                self.assertIs(namespace["optimizer"], selected.return_value)
 
     def test_if_pair_inventory_matches_only_canonical_strict_pairs(self):
         import sys
@@ -45,17 +72,6 @@ class TrainingStaticContractTests(unittest.TestCase):
         self.assertEqual(target, (11, 0, 0))
         self.assertTrue(all(0 <= label < size for label, size in zip(target, class_sizes)))
 
-    def test_eval_hash_contract_completes_five_source_hashes_with_acoustic_pin(self):
-        source = (SOURCE / "evaluation" / "encoders.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "_checkpoint_hash_contract")
-        namespace = {}
-        exec(compile(ast.Module(body=[function], type_ignores=[]), "hash-contract", "exec"), namespace)
-        hashes = {name: str(index) * 64 for index, name in enumerate(
-            ("manifest.json", "config.json", "vocab.json", "samples.jsonl", "splits.json"), 1)}
-        acoustic = "a" * 64
-        self.assertEqual(namespace["_checkpoint_hash_contract"](hashes, {"artifacts": {"acoustic_targets.npy": acoustic}}),
-                         {**hashes, "acoustic_targets.npy": acoustic})
 
     def test_nonfinite_failure_helper_preserves_current_epoch_gradient_history(self):
         source = (SOURCE / "training.py").read_text(encoding="utf-8")

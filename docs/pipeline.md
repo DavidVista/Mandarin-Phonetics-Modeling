@@ -207,9 +207,6 @@ The page synchronizes the heatmaps and
 their zoom, and uses saved aggregates for filter-dependent tables and anchor
 histograms. The neighborhood view includes top-10 overlap, Spearman and
 near-versus-far comparisons. The wav2vec2 comparison is exploratory.
-The historical graduality protocol remains available through its research
-module and archived results.
-
 Run one report independently of training:
 
 ```sh
@@ -314,41 +311,7 @@ pair mask on the primary inventory, including ties at the cutoffs.
 
 ## Visualization
 
-Archived configs can still use these `visualization` workflows through `workflow` and generated notebooks. They render saved numerical results. The required Arial font must be installed. The archived training visualization verifies matching split and vocabulary hashes and uses its original model and seed inventory.
-
-```json
-{
-  "id": "training-report-1",
-  "workflow": "training-visualization",
-  "parameters": {
-    "training_runs": {
-      "syllable": "../runs/selected/syllable/run-1",
-      "components": "../runs/selected/components/run-1",
-      "acoustic": "../runs/selected/acoustic/run-1",
-      "components-acoustic-lambda-1": "../runs/selected/components-acoustic-lambda-1/run-1",
-      "components-acoustic-lambda-10": "../runs/selected/components-acoustic-lambda-10/run-1"
-    },
-    "summary_run_id": "training-summary-1", "mode": "prepare"
-  }
-}
-```
-
-```json
-{
-  "id": "evaluation-report-1",
-  "workflow": "evaluation-visualization",
-  "parameters": {
-    "anchor_q_output": "../outputs/contextual-anchor-q/selected",
-    "dimsim_output": "../outputs/contextual-dimsim/selected",
-    "random_control_output": "../outputs/contextual-random-control/selected",
-    "bundle_path": "../datasets/evaluations/selected-evaluation",
-    "derived_run_ids": {"interpretation": "interpretation-1", "presentation_data": "presentation-1"},
-    "derived_mode": "prepare"
-  }
-}
-```
-
-Config-driven workflows publish a verified wrapper under `paths.reports/<id>/`. Reference geometry writes its report directly there. Legacy adapters preserve their original scientific outputs under its `outputs/` tree. Exact matching wrappers can be reused after validation. Separate SDK APIs retain explicit reuse of prepared summaries; the config adapter currently creates complete report outputs with `prepare` mode. Notebook exports carry the same wrapper and original scientific manifests.
+Current report workflows render authenticated numerical results under `paths.reports/<id>/`. Keep complete report directories together. The required Arial font must be installed.
 
 ## Generated artifacts and validation boundaries
 

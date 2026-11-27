@@ -14,7 +14,7 @@ import numpy as np
 from ..artifacts import safe_artifact, sha256_file, write_json
 from ..bundles import content_hash
 from ..evaluation.geometry_bundle import validate_geometry_bundle
-from ..evaluation.graduality_io import EXTRACTION, load_embedding_bundle
+from ..evaluation.acoustic_reference import EXTRACTION, load_embedding_bundle
 from ..evaluation.reference_geometry import SYSTEMS, SLICES, TRANSITIONS, evaluate_geometry
 from ..pinyin import parse_components
 from ..visualization.reference_geometry import render_distance_maps, render_page

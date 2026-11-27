@@ -445,10 +445,10 @@ class ExecutionTests(unittest.TestCase):
     def test_visualization_import_binds_parameters_and_allows_relocated_inputs(self):
         from phonetics.execution import create_job, validate_job
         from phonetics.bundles import content_hash
-        from test_training_summary import make_training_fixture
+        from training_fixtures import make_training_fixture
         runs = make_training_fixture(self.root/'visualization-inputs')
-        workflow = {'id':'report','workflow':'training-visualization', 'parameters':{
-            'training_runs':{k:str(v['path']) for k,v in runs.items()}, 'summary_run_id':'summary','mode':'prepare'}}
+        workflow = {'id':'report','workflow':'training-report', 'parameters':{
+            'training_runs':{k:str(v['path']) for k,v in runs.items()}}}
         self.config['visualization'] = [workflow]
         self.config['paths']['reports'] = str(self.root/'reports')
         pending = create_job(self.config,'visualization',None,workflow=workflow)
@@ -462,14 +462,14 @@ class ExecutionTests(unittest.TestCase):
         identity = {'workflow':relocated,'input_pins':job['workflow_pins'],'source_sha256':content_hash(job['sources'])}
         write_json(result/'receipt.json',{'job_id':job['job_id'],'stage':'visualization','input_manifest_sha256':None})
         # A self-consistent wrapper for different parameters must still be rejected.
-        relocated['parameters']['summary_run_id'] = 'different-summary'
+        relocated['id'] = 'different-report'
         seal_bundle(payload,'workflow_result',identity)
         seal_bundle(result,'pipeline_result',{'job_id':job['job_id']})
         with self.assertRaisesRegex(ValueError,'provenance differs'):
             import_result(self.config,result)
         self.assertIsNotNone(load_state(self.config)['waiting'])
         self.assertFalse(Path(self.config['paths']['reports']).exists())
-        relocated['parameters']['summary_run_id'] = 'summary'
+        relocated['id'] = 'report'
         seal_bundle(payload,'workflow_result',identity)
         seal_bundle(result,'pipeline_result',{'job_id':job['job_id']})
         target = import_result(self.config,result)

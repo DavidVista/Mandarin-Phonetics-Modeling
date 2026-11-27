@@ -20,7 +20,7 @@ PREPARATION_LABELS = dict(zip(PREPARATION, (
     'Prepare acoustic targets', 'Assemble prepared data', 'Build experiment bundle',
 )))
 WORKFLOWS = {'dimsim-distribution', 'dimsim-parser-alignment', 'reference-geometry',
-             'training-visualization', 'evaluation-visualization', 'training-report'}
+             'training-report'}
 
 
 @contextmanager

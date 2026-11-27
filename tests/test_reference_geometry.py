@@ -10,7 +10,7 @@ import numpy as np
 import test_character_experiment as character_experiment
 from phonetics.artifacts import sha256_file, write_json, write_jsonl
 from phonetics.evaluation.geometry_bundle import prepare_geometry_bundle
-from phonetics.evaluation.graduality_io import EXTRACTION
+from phonetics.evaluation.acoustic_reference import EXTRACTION
 from phonetics.research.reference_geometry import _MODELS
 from phonetics.workflows import run_workflow, validate_workflow_result
 from phonetics.evaluation.reference_geometry import SYSTEMS, SLICES, evaluate_geometry

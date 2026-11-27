@@ -19,7 +19,7 @@ from phonetics.evaluation.encoder_extraction import (
 )
 from phonetics.evaluation.geometry_bundle import prepare_geometry_bundle
 from phonetics.evaluation.reference_geometry import evaluate_geometry
-from phonetics.evaluation.training_summary import TRAINING_MODELS, TRAINING_SEEDS
+from training_fixtures import TRAINING_MODELS, TRAINING_SEEDS
 from phonetics.research.encoder_geometry import contextual_distances, run_encoder_geometry
 
 
