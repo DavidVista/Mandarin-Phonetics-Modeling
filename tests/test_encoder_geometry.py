@@ -73,6 +73,20 @@ class EncoderGeometryTests(unittest.TestCase):
         fixture.fixture_suffix = "妈麻马"
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
+        # Give the synthetic targets an authenticated source contract for this fixture.
+        import shutil
+        from phonetics.evaluation.acoustic_reference import EXTRACTION
+        acoustic = fixture.root / 'acoustic-reference'
+        acoustic.mkdir()
+        for name in ('labels.json', 'targets.npy', 'inventory.jsonl', 'inference.json'):
+            shutil.copyfile(fixture.prepared / name, acoustic / name)
+        acoustic_identity = json.loads((fixture.prepared / 'acoustic_manifest.json').read_text())['identity']
+        seal_bundle(acoustic, 'acoustic_targets', {**acoustic_identity, 'model': {
+            'id': 'jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn', **EXTRACTION}})
+        shutil.copyfile(acoustic / 'manifest.json', fixture.prepared / 'acoustic_manifest.json')
+        prepared = json.loads((fixture.prepared / 'manifest.json').read_text())
+        prepared['identity']['acoustic_manifest_sha256'] = sha256_file(acoustic / 'manifest.json')
+        seal_bundle(fixture.prepared, 'character_prepared', prepared['identity'])
         fixture.config["seed_count"] = len(seeds)
         fixture.config["model_ids"] = [model for model in models if model != extension]
         experiment = fixture.build()
@@ -87,7 +101,8 @@ class EncoderGeometryTests(unittest.TestCase):
         positions = [row["occurrence_id"] for row in occurrences]
         test_pin = manifest["identity"]["test_ids_sha256"]
         unknown, seed_hashes = expected_unknown_positions(experiment, experiment_pin, occurrences, test_pin)
-        pins = {"experiment": experiment_pin, "evaluation": evaluation_pin}
+        pins = {"experiment": experiment_pin, "evaluation": evaluation_pin,
+                "acoustic_reference": sha256_file(acoustic / 'manifest.json')}
         exports = {}
         checkpoints = {}
         runs = {}
@@ -139,6 +154,7 @@ class EncoderGeometryTests(unittest.TestCase):
                                                "representation": "raw pre-head"})
             seal_bundle(root, EXTRACTION_TYPE, identity)
         arguments = {"evaluation_root": evaluation, "experiment_root": experiment, "pins": pins,
+                     "acoustic_reference_root": acoustic,
                      "exports": exports, "checkpoints": checkpoints, "output": fixture.root / "report",
                      "tolerance": 1e-12, "source_sha256": "c" * 64, "contrasts": contrasts,
                      "human_agreement": True}
@@ -161,7 +177,7 @@ class EncoderGeometryTests(unittest.TestCase):
             calculate.assert_not_called()
         self.assertFalse(arguments["output"].exists())
         if contrasts:
-            refs = {"experiment": str(experiment), "evaluation": str(evaluation), **runs}
+            refs = {"experiment": str(experiment), "evaluation": str(evaluation), "acoustic_reference": str(acoustic), **runs}
             spec = {"id": "report", "representations_root": str(fixture.root / "exports")}
             missing_export = exports[models[-1]]
             moved = missing_export.rename(fixture.root / "moved-export")
@@ -184,8 +200,9 @@ class EncoderGeometryTests(unittest.TestCase):
                 run_encoder_geometry(**arguments)
             selected[field] = original
         if contrasts:
-            refs = {"experiment": str(experiment), "evaluation": str(evaluation), **runs}
+            refs = {"experiment": str(experiment), "evaluation": str(evaluation), "acoustic_reference": str(acoustic), **runs}
             spec = {"id": "report", "training_runs": runs, "contrasts": contrasts,
+                    "acoustic_reference_root": str(acoustic),
                     "representations_root": str(fixture.root / "exports"), "device": "cpu",
                     "batch_size": 8, "tolerance": 1e-12, "allow_extraction": True, "human_agreement": True}
             config = {"encoder_geometry": spec, "paths": {"generated": str(fixture.root / "generated")},
@@ -215,8 +232,9 @@ class EncoderGeometryTests(unittest.TestCase):
                 subprocess.run([sys.executable, "-X", "utf8", "-"], input=code.encode(),
                                cwd=fixture.root, check=True, capture_output=True)
                 notebook_result = notebook_root / "reports" / spec["id"]
-                for name in ("same_mask_breakdown", "shared_character_residual", "polyphony_summary"):
-                    relative = Path("tables") / f"{name}_across_seeds.csv"
+                for name in ("same_mask_breakdown_across_seeds", "shared_character_residual_across_seeds", "polyphony_summary_across_seeds",
+                             "agreement_summary", "agreement_summary_seedwise", "representation_properties", "representation_properties_seedwise"):
+                    relative = Path("tables") / f"{name}.csv"
                     self.assertEqual((notebook_result / relative).read_bytes(), (cli_result / relative).read_bytes())
         else:
             result = run_encoder_geometry(**arguments)
@@ -225,9 +243,13 @@ class EncoderGeometryTests(unittest.TestCase):
         self.assertTrue((result / 'human-agreement/pairs.csv').is_file())
         self.assertTrue((result / 'tables/comparison_coverage.csv').is_file())
         self.assertEqual(len(list((result / "views").glob("*.js"))), len(seeds) + 1)
-        self.assertEqual(len(list((result / "figures").glob("*.png"))), 2 * len(models) + 4)
+        from phonetics.research.geometry_summaries import radar_groups
+        groups, _ = radar_groups('BiLSTM', models)
+        self.assertEqual(len(list((result / "figures").glob("*.png"))), 2 * len(models) + 5 + len(groups))
         self.assertTrue((result / 'figures/dimsim-agreement-forest.metadata.json').is_file())
-        self.assertTrue((result / 'human-agreement/figures/human-agreement-forest.png').is_file())
+        self.assertFalse((result / 'human-agreement/figures/human-agreement-forest.png').exists())
+        self.assertTrue((result / 'tables/agreement_summary.csv').is_file())
+        self.assertTrue((result / 'figures/bilstm-homophony-polyphony.metadata.json').is_file())
         figure = result / "figures" / "residual-histograms-by-mask"
         self.assertTrue(figure.with_suffix(".png").read_bytes().startswith(b"\x89PNG"))
         self.assertTrue(figure.with_suffix(".eps").read_bytes().startswith(b"%!PS-Adobe"))

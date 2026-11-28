@@ -367,3 +367,84 @@ ylabel = "Model"
 series = ["encoder"]
 order = ["encoder"]
 scale = "linear"
+
+[figures.dimsim_agreement_radar]
+status = "approved"
+kind = "radar"
+name = "DIMSIM agreement"
+xlabel = "Agreement (%)"
+ylabel = "System"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+xlim = [45.0, 100.0]
+
+[figures.representation_properties]
+status = "approved"
+kind = "dotplot"
+name = "Representation properties"
+xlabel = "Agreement (%)"
+ylabel = "System"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+xlim = [45.0, 100.0]
+
+[figures.reference-dimsim-agreement-radar]
+status = "approved"
+kind = "radar"
+name = "DIMSIM agreement"
+xlabel = "Agreement (%)"
+ylabel = "System"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+xlim = [45.0, 100.0]
+
+
+[figures.bilstm-objectives-dimsim-agreement-radar]
+status = "approved"
+kind = "radar"
+name = "DIMSIM agreement"
+xlabel = "Agreement (%)"
+ylabel = "System"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+xlim = [45.0, 100.0]
+
+
+[figures.bilstm-lambda-dimsim-agreement-radar]
+status = "approved"
+kind = "radar"
+name = "DIMSIM agreement"
+xlabel = "Agreement (%)"
+ylabel = "System"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+xlim = [45.0, 100.0]
+
+
+[figures.bilstm-alignment-pairs-dimsim-agreement-radar]
+status = "approved"
+kind = "radar"
+name = "DIMSIM agreement"
+xlabel = "Agreement (%)"
+ylabel = "System"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+xlim = [45.0, 100.0]
+
+
+[figures.bert-dimsim-agreement-radar]
+status = "approved"
+kind = "radar"
+name = "DIMSIM agreement"
+xlabel = "Agreement (%)"
+ylabel = "System"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+xlim = [45.0, 100.0]

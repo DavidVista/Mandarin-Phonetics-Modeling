@@ -18,14 +18,14 @@ class AgreementForestTests(unittest.TestCase):
         scores['components','Spearman']=(None,None)
         with tempfile.TemporaryDirectory() as folder:
             render_forest(folder,scores,models=models,architecture='BERT',reference='Human',seeds=[0,1,2],
-                          provenance={'source_digest':'a'*64},support='378 character pairs')
+                          provenance={'source_digest':'a'*64},support='91 reading pairs')
             root=Path(folder)
             metadata=json.loads((root/'human-agreement-forest.metadata.json').read_text(encoding='utf-8'))
             data=metadata['resolved_data']
             self.assertEqual(data['model_order'],['components','components-acoustic-lambda-1','pretrained-bert'])
             self.assertEqual(data['model_colors'],{s:system_color(s) for s in models})
             self.assertTrue(all(r['sd'] is None for r in data['values'] if r['system']=='pretrained-bert'))
-            self.assertEqual(data['human_sample'],'378')
+            self.assertEqual(data['human_sample'],'91')
             self.assertTrue(data['dimsim_benchmark_line'])
             self.assertTrue((root/'human-agreement-forest.png').read_bytes().startswith(b'\x89PNG'))
             self.assertTrue((root/'human-agreement-forest.eps').read_bytes().startswith(b'%!PS'))

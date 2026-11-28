@@ -93,8 +93,6 @@ def full_match_rows(labels, components, occurrences, hidden, distances, toleranc
         means = [np.mean(items, axis=0) for items in groups_for_label.values()]
         pair_distances = [1 - np.clip(a @ b, -1, 1) for a, b in combinations(means, 2)]
         candidates = distances[index, np.isin(masks[index], [3, 5, 6])]
-        if not len(candidates):
-            continue
         for name, distance in (("all_distinct_occurrences", distances[index, index]),
                                ("different_characters", np.mean(pair_distances))):
             delta = candidates - distance

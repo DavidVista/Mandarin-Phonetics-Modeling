@@ -22,6 +22,7 @@ from . import encoder_diagnostics as diagnostic
 from .shared_character import reading_counts, shared_pair_residuals
 from .polyphony import POLICY, plan_polyphony, evaluate_polyphony
 from ..visualization.geometry_figures import render_geometry_figures
+from .geometry_summaries import agreement_records, matched_acoustic, property_records, publish_encoder, acoustic_control_source
 
 BASELINE = "Component mismatch count"
 DEFAULT_CONTRASTS = (
@@ -122,7 +123,8 @@ def _write_tables(root, tables, suffix):
 
 
 def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, checkpoints,
-                         output, tolerance, source_sha256, diagnostics=False, contrasts=None, human_agreement=False):
+                         output, tolerance, source_sha256, diagnostics=False, contrasts=None, human_agreement=False,
+                         acoustic_reference_root=None):
     experiment = load_experiment_manifest(experiment_root, pins["experiment"])
     architecture_name = {"char_bilstm": "BiLSTM", "bert": "BERT"}[
         experiment["identity"]["config"]["architecture"]["encoder"]["type"]]
@@ -185,6 +187,16 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
     full_match = np.array([all(counts[label] > 1 for counts in counts_by_seed.values()) for label in labels])
     unavailable = np.flatnonzero(~full_match)
     mask = component_masks(component_rows)
+    acoustic_matrix, acoustic_model = acoustic_control_source(experiment_root, experiment,
+        acoustic_reference_root, pins.get('acoustic_reference'), labels)
+    character_counts = {}
+    for seed in seeds:
+        characters = defaultdict(set)
+        for i in indices_by_seed[seed]:
+            characters[occurrences[i]['pinyin']].add(occurrences[i]['character'])
+        character_counts[seed] = characters
+    core = {label for label in labels if all(counts_by_seed[seed][label] > 10
+            and len(character_counts[seed][label]) >= 3 for seed in seeds)}
     baseline = sum((mask & bit) == 0 for bit in (4, 2, 1)).astype(np.float64)
     baseline[unavailable, unavailable] = np.nan
     report_identity = {"inputs": pins, "exports": export_pins, "tolerance": tolerance,
@@ -195,6 +207,8 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
                        "checkpoints": {model: {str(seed): item for seed, item in selections.items()}
                                        for model, selections in checkpoints.items()}}
     report_identity["polyphony_policy"] = {**POLICY, "tolerance": tolerance}
+    report_identity['geometry_summaries_version'] = 2
+    report_identity['acoustic_control_model'] = acoustic_model
     report_identity["deterministic_sources"] = [m for m in models if m == "pretrained-bert"]
     if human_agreement:
         from .human_agreement import POLICY as HUMAN_POLICY
@@ -202,17 +216,19 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
     if explicitly_configured:
         report_identity["contrasts"] = [list(pair) for pair in contrasts]
     target = Path(output).resolve()
-    for path in (evaluation_root, experiment_root, *exports.values()):
+    for path in (evaluation_root, experiment_root, acoustic_reference_root, *exports.values()):
         root = Path(path).resolve()
         if target.is_relative_to(root) or root.is_relative_to(target):
             raise ValueError("encoder report output must be separate from inputs")
     if target.exists():
         validate_bundle(target, "encoder_geometry_report", identity=report_identity)
         return target
+    acoustic_rows = matched_acoustic(labels, component_rows, reference, acoustic_matrix, full_match, tolerance)
     generators = {model: read_export(model) for model in models}
     all_tables = defaultdict(list)
     human_rows, human_pairs, human_coverage = [], [], []
     primary_coverage = []
+    agreement_rows = []
     coverage = []
     protocol = load_protocol()
     histogram_spec = protocol.figure(FIGURE_ID)
@@ -330,6 +346,7 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
                 row.update(top_overlap=overlap, near_far_win_rate=near_far)
             rankings = (overlap_rates[:len(systems)], near_far_rates[:len(systems)])
             tables["paired_differences"] = paired_differences(tables)
+            agreement_rows.extend(agreement_records(tables, seed=seed))
             counts = reading_counts(labels, retained)
             tables["shared_character_residual"] = list(
                 shared_pair_residuals(counts, mask, distances, systems, residual_eligible)
@@ -432,11 +449,17 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
             architecture=architecture_name, reference='DIMSIM', seeds=seeds,
             support=f'Primary inventory · {len(labels)} tonal readings · {len(seeds)} seeds',
             provenance={'source_digest': content_hash(report_identity), 'inputs': report_identity})
+        properties = property_records(diagnostic_rows['full_match'], all_tables['polyphony_summary'], core, models, seeds)
+        publish_encoder(stage, architecture=architecture_name, models=models, seeds=seeds,
+            agreement=agreement_rows, properties=properties, acoustic=acoustic_rows,
+            tolerance=tolerance, provenance={'source_digest': content_hash(report_identity), 'inputs': report_identity,
+                'acoustic_target_sha256': experiment['artifacts']['targets.npy'],
+                'inventory_sha256': sha256_file(stage/'data/inventory.json')})
         if human_agreement:
             from .human_agreement import publish
             publish(stage / 'human-agreement', human_rows, human_pairs, systems=systems, seeds=seeds,
                     title=architecture_name, tolerance=tolerance, inputs=report_identity,
                     deterministic=['DIMSIM', *report_identity['deterministic_sources']], model_coverage=human_coverage,
-                    forests=True)
+                    forests=False)
         seal_bundle(stage, "encoder_geometry_report", report_identity)
     return target

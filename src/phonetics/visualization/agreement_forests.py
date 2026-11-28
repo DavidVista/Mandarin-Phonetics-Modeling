@@ -40,7 +40,7 @@ def primary_scores(summary):
 
 
 def human_scores(summary):
-    return {(r['system'],r['metric']):(r['mean'],r['sd']) for r in summary if r['sample']=='378'}
+    return {(r['system'],r['metric']):(r['mean'],r['sd']) for r in summary if r['sample']=='91'}
 
 
 def render_forest(output, scores, *, models, architecture, reference, seeds, provenance, support):
@@ -108,7 +108,7 @@ def render_forest(output, scores, *, models, architecture, reference, seeds, pro
             fig._phonetics_resolution = dict(reference=reference,model_order=models,
                 model_colors={m:system_color(m) for m in models},metrics=list(METRICS),values=records,
                 seeds=list(seeds),interval='sample SD across training seeds; not CI',
-                human_sample='378' if reference=='Human' else None,
+                human_sample='91' if reference=='Human' else None,
                 axis_limits={m:list(a.get_xlim()) for m,a in zip(METRICS,axes.flat)},
                 neutral_line={'value':50,'style':':','color':'#999999'},
                 dimsim_benchmark_line=reference=='Human')

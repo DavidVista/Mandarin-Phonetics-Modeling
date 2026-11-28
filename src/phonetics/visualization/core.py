@@ -50,7 +50,7 @@ def load_protocol(style_path=STYLE_PATH,registry_path=REGISTRY_PATH):
  for fid,f in r["figures"].items():
   _unknown(f,FIGURE_KEYS,f"figures.{fid}");req={"status","kind","name","xlabel","ylabel","series","order","scale"}
   if req-set(f):raise VisualizationError(f"Missing required registry keys for {fid}")
-  if f["status"] not in {"draft","approved"} or f["kind"] not in {"ecdf","histogram","bootstrap_histogram","distribution_triptych","stacked_bar","dotplot","line_histogram","distance_map"} or f["scale"] not in {"linear","log"}:raise VisualizationError(f"Invalid status/kind/scale for {fid}")
+  if f["status"] not in {"draft","approved"} or f["kind"] not in {"ecdf","histogram","bootstrap_histogram","distribution_triptych","stacked_bar","dotplot","line_histogram","distance_map","radar"} or f["scale"] not in {"linear","log"}:raise VisualizationError(f"Invalid status/kind/scale for {fid}")
   if not all(isinstance(f[k],str) and f[k].strip() for k in ("name","xlabel","ylabel")):raise VisualizationError(f"Invalid labels for {fid}")
   if f["series"]!=f["order"] or not f["series"] or len(set(f["series"]))!=len(f["series"]) or set(f["series"])-set(r["semantics"]):raise VisualizationError(f"Invalid series/order for {fid}")
   map_fields={"colorbar_label","color_scale_group","colormap"}
@@ -164,7 +164,7 @@ def export_figure(fig,output_dir,stem,figure_id,p,*,scientific_provenance,overwr
   if a in tick_labels and a not in ticks:continue
   if not a.get_visible():continue
   b=a.get_window_extent(renderer)
-  if b.width and b.height and (b.x0<box.x0-1 or b.y0<box.y0-1 or b.x1>box.x1+1 or b.y1>box.y1+1):raise VisualizationError("Visible text or legend is clipped")
+  if b.width and b.height and (b.x0<box.x0-1 or b.y0<box.y0-1 or b.x1>box.x1+1 or b.y1>box.y1+1):raise VisualizationError(f"Visible text or legend is clipped: {a.get_text() if isinstance(a, Text) else type(a).__name__!r}; bounds={b.bounds}; canvas={box.bounds}")
  meta={"schema_version":1,"config_schema_version":p.style["schema"]["version"],"figure_id":figure_id,"style_hash":p.style_hash,"registry_hash":p.registry_hash,"resolved_style":p.style,"resolved_figure":spec,"resolved_data":getattr(fig,"_phonetics_resolution",{}),"scientific_provenance":prov};temps=[]
  try:
   for dest in paths:

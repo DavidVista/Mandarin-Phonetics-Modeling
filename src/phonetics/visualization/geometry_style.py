@@ -9,10 +9,16 @@ def system_color(system):
              "components-acoustic-lambda-3": "#9467bd",
              "components-acoustic-lambda-10": "#8c564b",
              "syllable-acoustic-lambda-1": "#e377c2"}
+    if system in ('Wav2vec2 base', 'Wav2vec2 zh-cn'):
+        from .core import load_protocol
+        return load_protocol().registry['semantics']['base' if system.endswith('base') else 'zh_cn']['color']
     if system in fixed:
         return fixed[system]
-    family, _ = parse_model_id(system)
-    return "#9467bd" if family == "components-acoustic" else "#e377c2"
+    from hashlib import sha256
+    from colorsys import hls_to_rgb
+    parse_model_id(system)
+    hue = int(sha256(system.encode()).hexdigest()[:12], 16) / (16**12)
+    return '#%02x%02x%02x' % tuple(round(255*c) for c in hls_to_rgb(hue, .43, .62))
 
 
 def geometry_map(values, *, limit, cmap, xlabel, colorbar_label, title):

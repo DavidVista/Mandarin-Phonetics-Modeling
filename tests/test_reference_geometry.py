@@ -147,7 +147,9 @@ class ReferenceGeometryTests(unittest.TestCase):
         self.assertEqual(inventory["labels"], sorted(fixture.fixture_labels))
         stems = ("dimsim-distances", "base-cosine-distances", "zh-cn-cosine-distances")
         self.assertEqual({path.name for path in (result / "figures").iterdir()},
-                         {f"{stem}.{suffix}" for stem in stems for suffix in ("png", "eps", "metadata.json")})
+                         {f"{stem}.{suffix}" for stem in stems for suffix in ("png", "eps", "metadata.json")} |
+                         {f"reference-dimsim-agreement-radar.{suffix}" for suffix in ("png", "eps", "metadata.json", "csv")})
+        self.assertIn('figures/reference-dimsim-agreement-radar.png', page)
         metadata = [json.loads((result / f"figures/{stem}.metadata.json").read_text()) for stem in stems]
         self.assertEqual(metadata[1]["resolved_data"]["color_limits"], metadata[2]["resolved_data"]["color_limits"])
         self.assertTrue(all(item["resolved_figure"]["xlabel"] == "Candidate"

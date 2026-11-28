@@ -60,6 +60,11 @@ class FinalProfileTests(unittest.TestCase):
                 state["completed"][key] = {"path": str(path), "manifest_sha256": sha256_file(path / "manifest.json")}
             completed("prepare-experiment", experiment)
             completed("prepare-evaluation", evaluation)
+            acoustic = root / 'acoustic'
+            acoustic.mkdir()
+            write_json(acoustic / 'manifest.json', {'fixture': 'acoustic reference'})
+            config['paths']['acoustic'] = str(acoustic)
+            completed('prepare-embeddings', acoustic)
             runs = {}
             for model in config["experiment"]["model_ids"]:
                 path = root / "runs" / model
@@ -70,6 +75,7 @@ class FinalProfileTests(unittest.TestCase):
             config["encoder_geometry"]["training_runs"] = runs
             config["paths"]["generated"] = str(root / "generated")
             refs, pins = encoder_inputs(config, state)
+            self.assertEqual(pins['acoustic_reference'], state['completed']['prepare-embeddings']['manifest_sha256'])
             self.assertEqual(refs["pretrained-bert"], refs["experiment"])
             self.assertEqual(pins["pretrained-bert"], state["completed"]["prepare-experiment"]["manifest_sha256"])
             self.assertNotIn("train:pretrained-bert", state["completed"])

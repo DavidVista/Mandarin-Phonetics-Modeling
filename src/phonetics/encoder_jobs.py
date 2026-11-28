@@ -12,7 +12,7 @@ from .execution import safe_id
 
 def resolve_encoder_config(spec, resolve):
     required = {"id", "training_runs", "representations_root", "device", "batch_size", "tolerance"}
-    if not isinstance(spec, dict) or not required <= set(spec) <= required | {"human_agreement", "diagnostics", "contrasts", "allow_extraction", "execution", "representation_sources", "input_manifest_sha256"}:
+    if not isinstance(spec, dict) or not required <= set(spec) <= required | {"human_agreement", "diagnostics", "contrasts", "allow_extraction", "execution", "representation_sources", "input_manifest_sha256", "acoustic_reference_root"}:
         raise ValueError("encoder_geometry requires id, training_runs, representations_root, device, batch_size and tolerance")
     if type(spec.get("diagnostics", False)) is not bool:
         raise ValueError("encoder diagnostics must be a boolean")
@@ -45,8 +45,11 @@ def resolve_encoder_config(spec, resolve):
     import math
     if type(spec["tolerance"]) not in (int, float) or not math.isfinite(spec["tolerance"]) or spec["tolerance"] < 0:
         raise ValueError("encoder tolerance must be finite and nonnegative")
-    return {**spec, "representations_root": resolve(spec["representations_root"]),
+    result = {**spec, "representations_root": resolve(spec["representations_root"]),
             "training_runs": {key: resolve(value) for key, value in spec["training_runs"].items()}}
+    if 'acoustic_reference_root' in spec:
+        result['acoustic_reference_root'] = resolve(spec['acoustic_reference_root'])
+    return result
 
 
 def encoder_inputs(config, state=None):
@@ -64,6 +67,10 @@ def encoder_inputs(config, state=None):
     }
     if spec.get("representation_sources"):
         refs["pretrained-bert"] = refs["experiment"]
+    acoustic_root = spec.get('acoustic_reference_root', config.get('paths', {}).get('acoustic'))
+    if not acoustic_root:
+        raise ValueError('configure acoustic_reference_root or paths.acoustic for the authenticated control')
+    refs['acoustic_reference'] = str(acoustic_root)
     experiment = load_experiment_manifest(refs["experiment"], evaluation["experiment_manifest_sha256"])
     validate_run_inventory(refs, experiment)
     if managed:
@@ -73,6 +80,7 @@ def encoder_inputs(config, state=None):
                      for model, path in spec["training_runs"].items()})
         if spec.get("representation_sources"):
             pins["pretrained-bert"] = pins["experiment"]
+        pins['acoustic_reference'] = completed_manifest(state, 'prepare-embeddings', refs['acoustic_reference'])
     else:
         pins = {key: sha256_file(Path(path) / "manifest.json") for key, path in refs.items()}
     if pins["experiment"] != evaluation["experiment_manifest_sha256"]:
@@ -86,7 +94,7 @@ def validate_run_inventory(refs, experiment):
     from .objectives import is_extension_model
 
     models = experiment["identity"]["config"]["model_ids"]
-    selected = set(refs) - {"experiment", "evaluation"}
+    selected = set(refs) - {"experiment", "evaluation", "acoustic_reference"}
     if not {"experiment", "evaluation"} <= set(refs) or not selected:
         raise ValueError("select at least one evaluation source and both input bundles")
     for model in selected:
@@ -96,7 +104,7 @@ def validate_run_inventory(refs, experiment):
                 raise ValueError("pretrained BERT requires a BERT experiment")
         elif model not in models and not is_extension_model(model):
             raise ValueError("evaluation source is not an experiment model or supported extension")
-    return (["pretrained-bert"] if "pretrained-bert" in selected else []) + [m for m in models if m in selected] + sorted(selected - set(models) - {"pretrained-bert"})
+    return [m for m in refs if m in selected]
 
 
 def locate_manifests(refs, pins, mount):
@@ -148,7 +156,7 @@ def extract_configured(config, model, *, allow_execution):
     from .execution import sdk_hashes
 
     refs, pins = encoder_inputs(config)
-    if model not in refs or model in ("experiment", "evaluation"):
+    if model not in refs or model in ("experiment", "evaluation", "acoustic_reference"):
         raise ValueError("unknown encoder model")
     spec = config["encoder_geometry"]
     return extract_hidden_states(
@@ -166,7 +174,7 @@ def import_hidden_states(config, model, result):
     from .evaluation.encoder_extraction import expected_checkpoint_seeds, expected_unknown_positions, load_export, load_positions
 
     refs, pins = encoder_inputs(config)
-    if model not in refs or model in ("experiment", "evaluation"):
+    if model not in refs or model in ("experiment", "evaluation", "acoustic_reference"):
         raise ValueError("unknown encoder model")
     evaluation, rows = load_positions(refs["evaluation"], pins["evaluation"])
     if evaluation["identity"]["experiment_manifest_sha256"] != pins["experiment"]:
@@ -244,6 +252,7 @@ def run_encoder_workflow(*, refs, pins, spec, reports_root, source_sha256, allow
             batch_size=spec["batch_size"], source_sha256=source_sha256, allow_execution=allow_execution,
         )
     return run_encoder_geometry(evaluation_root=roots["evaluation"], experiment_root=roots["experiment"],
+                                acoustic_reference_root=roots.get('acoustic_reference'),
                                 pins=pins, exports=exports, checkpoints=checkpoints,
                                 output=Path(reports_root) / spec["id"],
                                 tolerance=spec["tolerance"], source_sha256=source_sha256,

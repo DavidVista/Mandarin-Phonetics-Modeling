@@ -72,7 +72,7 @@ def _read_reference(root, manifest_pin):
 
 
 def _cosine_distances(labels, vectors):
-    matrix = np.stack([vectors[label] for label in labels])
+    matrix = np.stack([vectors[label] for label in labels]).astype(np.float64)
     matrix /= np.linalg.norm(matrix, axis=1, keepdims=True)
     distances = 1 - np.clip(matrix @ matrix.T, -1, 1)
     distances = (distances + distances.T) / 2
@@ -175,6 +175,15 @@ def run_reference_geometry(root, parameters, pins):
     render_page(root / "reference_geometry.html", common, [components[label] for label in common],
                 distances, maps, tables, evaluation_id=identity["evaluation_id"],
                 excluded=identity["excluded_pinyin"], tolerance=tolerance)
+    from .geometry_summaries import agreement_records, aggregate, AXES
+    from ..visualization.geometry_summaries import render_radar, add_links
+    records = agreement_records(tables, seed=0)
+    summary = aggregate(records, SYSTEMS[1:], AXES, [0], fixed=SYSTEMS)
+    render_radar(root/'figures', 'reference-dimsim-agreement-radar', [list(SYSTEMS[1:])], summary,
+        title='DIMSIM agreement · Reference models', provenance={
+            'source_digest': content_hash(figure_inputs), 'source_artifacts': figure_inputs,
+            'input_manifests': pins, 'tolerance': tolerance, 'diagonal': 'Acoustic self-distance = 0'})
+    add_links(root/'reference_geometry.html', ['reference-dimsim-agreement-radar'])
     from .human_agreement import publish_primary_coverage
     publish_primary_coverage(root, tables, tolerance=tolerance)
     if parameters.get('human_agreement', False):

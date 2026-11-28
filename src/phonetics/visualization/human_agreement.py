@@ -29,7 +29,7 @@ function table(headers,rows){return '<table><thead><tr>'+headers.map(x=>'<th>'+e
 const fmt=(v,p=false)=>v===null||v===undefined?'—':p?(v*100).toFixed(1)+'%':v.toFixed(3);
 function render(){const sample=el('sample').value,view=D.title==='Reference models'?String(D.seeds[0]):el('view').value,aggregate=view==='mean',selected=D.metrics.filter(r=>r.sample===sample),first=selected[0];
 const metric=(s,m)=>{if(aggregate){const r=D.summary.find(r=>r.sample===sample&&r.system===s&&r.metric===m);return fmt(r.mean,m!=='Spearman')+(r.sd===null?'':' ± '+fmt(r.sd,m!=='Spearman'));}const r=selected.find(r=>String(r.seed)===view&&r.system===s&&r.metric===m);return fmt(r?.value,m!=='Spearman');};
-el('support').textContent=first?first.pairs+' retained pairs · '+first.readings+' tonal readings':'No support';
+el('support').textContent=first?first.pairs+' / '+sample+' nominal pairs retained · '+first.readings+' tonal readings':'No support';
 el('correlation').innerHTML=D.title==='Reference models'?table(['Metric',...D.systems.map(display)],[['Spearman ρ',...D.systems.map(s=>metric(s,'Spearman'))]]):table(['System','Spearman ρ'],D.systems.map(s=>[display(s),metric(s,'Spearman')]));
 el('agreement').innerHTML=D.title==='Reference models'?table(['Case',...D.systems.map(display)],cases.map(c=>[c,...D.systems.map(s=>metric(s,c))])):table(['System',...cases],D.systems.map(s=>[display(s),...cases.map(c=>metric(s,c))]));
 const supportSeed=aggregate?D.seeds[0]:Number(view),support=selected.filter(r=>r.seed===supportSeed&&r.system===D.systems[0]&&r.metric!=='Spearman');

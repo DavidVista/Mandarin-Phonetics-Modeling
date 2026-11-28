@@ -16,7 +16,7 @@ from ..evaluation.reference_geometry import component_masks
 
 CASES = ('All triples', 'Controlled match', 'Trade-off', 'Same mask', 'Same mask 000', 'Same mask others')
 POLICY = {
-    'source_sha256': SOURCE_PIN, 'samples': ['378', '91'],
+    'source_sha256': SOURCE_PIN, 'samples': ['91', '378'], 'primary_sample': '91',
     'population': 'nonzero_initial_pairs_and_triples',
     'human_distance': '8 - mean similarity',
     'reading_aggregation': 'equal character-pair mean; equal retained reading-pair weights',
@@ -101,7 +101,7 @@ def evaluate(labels, distances, systems, *, seed, tolerance):
         if x != y:
             grouped[tuple(sorted((x, y)))].append(scores[a, b])
     rows, pair_rows = [], []
-    for sample in ('378', '91'):
+    for sample in ('91', '378'):
         nodes = characters if sample == '378' else sorted(available)
         syllables = [readings[c] for c in nodes] if sample == '378' else nodes
         ids = [lookup[p] for p in syllables]
@@ -156,13 +156,13 @@ def evaluate(labels, distances, systems, *, seed, tolerance):
 
 
 def publish(root, rows, pairs, *, systems, seeds, title, tolerance, inputs, deterministic=(), model_coverage=(), forests=False):
-    """Write independent offline HTML, numerical tables and authenticated-source metadata."""
+    """Write tables and offline HTML. The legacy forests flag no longer emits graphs."""
     from ..visualization.human_agreement import render_page
     root = Path(root)
     supports = defaultdict(set)
     for r in pairs:
         supports[r['sample'], r['seed'], r['system']].add((r['left'], r['right']))
-    for sample in ('378', '91'):
+    for sample in ('91', '378'):
         reference_support = supports[sample, seeds[0], systems[0]]
         if any(supports[sample, seed, system] != reference_support for seed in seeds for system in systems):
             raise ValueError('human comparison support differs across systems or seeds')
@@ -175,7 +175,7 @@ def publish(root, rows, pairs, *, systems, seeds, title, tolerance, inputs, dete
             w.writeheader()
             w.writerows(data)
     summaries = []
-    for sample in ('378', '91'):
+    for sample in ('91', '378'):
         for system in systems:
             for metric in ('Spearman', *CASES):
                 selected = [r for r in rows if (r['sample'], r['system'], r['metric']) == (sample, system, metric)]
@@ -183,6 +183,8 @@ def publish(root, rows, pairs, *, systems, seeds, title, tolerance, inputs, dete
                 summaries.append(dict(sample=sample, system=system, metric=metric,
                     mean=mean(values) if values else None,
                     sd=stdev(values) if len(values)>1 and system not in deterministic else None,
+                    training_seeds=0 if system in deterministic else len(values),
+                    nominal_pairs=int(sample), actual_pairs=selected[0]['pairs'] if selected else 0,
                     valid_seed_views=len(values), comparisons=selected[0]['comparisons'] if selected else 0))
     with (root/'summary.csv').open('w', encoding='utf-8', newline='') as f:
         w=csv.DictWriter(f,fieldnames=list(summaries[0]));w.writeheader();w.writerows(summaries)
@@ -193,16 +195,6 @@ def publish(root, rows, pairs, *, systems, seeds, title, tolerance, inputs, dete
         metrics=rows, summary=summaries, model_coverage=list(model_coverage))
     (root/'results.json').write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
     render_page(root/'human_agreement.html', payload)
-    if forests:
-        from ..visualization.agreement_forests import human_scores, render_forest
-        from ..bundles import content_hash
-        readings = next(r for r in rows if r['sample']=='378' and r['metric']=='Spearman')
-        folder = root/'figures'
-        folder.mkdir()
-        render_forest(folder, human_scores(summaries), models=[s for s in systems if s!='DIMSIM'],
-            architecture=title, reference='Human', seeds=seeds,
-            support=f"Li et al. (2022) · {readings['pairs']} nonzero-initial character pairs · {len(seeds)} seeds",
-            provenance={'source_digest':content_hash(payload), 'input_pins':inputs, 'human_source_sha256':SOURCE_PIN})
     for name in ('reference_geometry.html', 'encoder_geometry.html'):
         page=root.parent/name
         if page.exists():

@@ -147,8 +147,10 @@ class HumanAgreementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder)/'human'
             publish(root,first+second,pairs+pairs2,systems=['pretrained-bert'],seeds=[0,1],title='BERT',
-                    tolerance=1e-12,inputs={},deterministic=['pretrained-bert'])
+                    tolerance=1e-12,inputs={},deterministic=['pretrained-bert'],forests=True)
             payload=json.loads((root/'results.json').read_text(encoding='utf-8'))
             defined=[r for r in payload['summary'] if r['mean'] is not None]
             self.assertTrue(all(r['valid_seed_views']==2 and r['sd'] is None for r in defined))
-            self.assertNotIn('seeds',(root/'summary.csv').read_text(encoding='utf-8').splitlines()[0])
+            self.assertTrue(all(r['training_seeds']==0 for r in defined))
+            self.assertEqual(payload['policy']['primary_sample'],'91')
+            self.assertFalse((root/'figures').exists())
