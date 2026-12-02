@@ -121,10 +121,13 @@ class GeometryEvaluationTests(unittest.TestCase):
                 {"epoch": 1, "train": {"objective": 0.6},
                  "validation": {"objective": 0.5, "joint_ift_accuracy": 0.4, "component_ce": 0.5}},
             ]})
+            write_json(seed / "summary.json", {"best_epoch": 1})
             write_json(run / "summary.json", {"status": "complete", "seed_results": [
                 {"seed": 0, "best_epoch": 1, "test_metrics": {"objective": 0.5}},
             ]})
             write_json(run / "manifest.json", {
+                "schema_version": 1,
+                "config": {"architecture": {"encoder": {"type": "bilstm"}}},
                 "run_type": "training_run", "status": "complete", "model_id": model_id, "run_id": run_id,
                 "experiment_id": "mock", "seeds": [0], "seed_status": {"0": "complete"},
                 "experiment_hashes": {"manifest.json": expected_manifest_sha256},
@@ -147,8 +150,11 @@ class GeometryEvaluationTests(unittest.TestCase):
             loaded = load_config(path)
             self.assertEqual(run_pipeline(loaded, through="training", allow_training=True)["status"], "complete")
             self.assertFalse((fixture.root / "evaluation").exists())
-            self.assertTrue((fixture.root / "reports/training-report/learning-curves.png").is_file())
-            self.assertTrue((fixture.root / "reports/training-report/validation-accuracy.png").is_file())
+            self.assertTrue(list((fixture.root / "reports/training-report/figures").rglob("objectives-*-train.png")))
+            self.assertTrue(list((fixture.root / "reports/training-report/figures").rglob("objectives-*-train.eps")))
+            validation = fixture.root / 'reports/training-report/figures/bilstm-training/validation'
+            self.assertTrue((validation / 'validation-components-joint-ift-accuracy.png').is_file())
+            self.assertTrue((validation / 'validation-components-joint-ift-accuracy.eps').is_file())
             result = run_pipeline(loaded)
             self.assertEqual(result["status"], "complete" if mode == "local" else "notebook-ready")
             loaded = load_config(path)

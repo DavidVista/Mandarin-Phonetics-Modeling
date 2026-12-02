@@ -8,17 +8,12 @@ from pathlib import Path
 import numpy as np
 
 from ..evaluation.reference_geometry import TRANSITIONS
-from ..objectives import parse_model_id
+from .labels import system_label
 from .reference_geometry import _encode
 from .reference_geometry_template import PAGE
 
 def _system_name(system):
-    if system in ("DIMSIM", "pretrained-bert"):
-        return "Pretrained BERT" if system == "pretrained-bert" else system
-    if system == "DIMSIM":
-        return system
-    family, weight = parse_model_id(system)
-    return f"{family.removesuffix('-acoustic').capitalize()} + Acoustic (λ={weight:g})" if weight is not None else family.capitalize()
+    return system_label(system)
 
 
 def _json(value):
@@ -151,11 +146,6 @@ def _encoder_template(models):
     start = page.index(" document.querySelector('#profile-residuals').innerHTML")
     end = page.index("\n}", start)
     page = page[:start] + page[end:]
-    start = page.index("<a href='figures/dimsim-distances.png'>")
-    end = page.index("</p>", start)
-    links = " · ".join(f"<a href='figures/{model}-cosine-distances.png'>{name} cosine distances</a>"
-                       for model, name in ((model, _system_name(model)) for model in models))
-    page = page[:start] + links + page[end:]
     return page
 
 
@@ -259,8 +249,6 @@ function sharedCharProfile(view, models, across){
    }).join('')+
    '<p><a href="tables/shared_character_residual_across_seeds.csv" target="_top">Summary CSV</a> · '+
    '<a href="tables/shared_character_residual.csv" target="_top">Per-seed CSV</a> · '+
-   '<a href="figures/residual-histograms-by-mask.png" target="_top">Residual histograms</a> · '+
-   '<a href="figures/residual-histograms-by-mask.eps" target="_top">EPS</a> · '+
    '<a href="tables/residuals_top50.csv" target="_top">Top positive residual pairs</a></p>';
 }
 function selectedTables(view, models, across){
@@ -342,10 +330,6 @@ def write_page(path, labels, components, coverage, *, architecture, evaluation, 
              '<a href="tables/polyphony_coverage.csv">Polyphony coverage</a> · '
              '<a href="tables/diagnostic_full_match.csv">Full Match</a> · '
              '<a href="data/polyphony.json">Polyphony method and occurrence plan</a></p>')
-    links += ('<p class="report-note"><a href="figures/mask-coefficients.png">Mask coefficients</a> · '
-              '<a href="figures/residual-histograms-by-mask.png">Residual histograms</a> · ' +
-              " · ".join(f'<a href="figures/{system.lower()}-dimsim-neighborhood.png">{_system_name(system)} neighborhood</a>'
-                         for system in systems) + '</p>')
     if "pretrained-bert" in systems:
         links += '<p class="report-note">Pretrained BERT: one deterministic extraction reused across seed slices; no independent training-seed SD. Contrasts remain paired to fine-tuned seeds.</p>'
     if diagnostics:

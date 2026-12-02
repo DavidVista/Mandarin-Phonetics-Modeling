@@ -58,6 +58,9 @@ def research_run(project_root,analysis,run_id,input_roots,config,source_paths,ex
             inputs.append({"path":str(p),"identity_path":str(identity),"sha256":file_sha256(identity)})
         write_json_new(root/"config.json",config);manifest.update({"git_sha":git_sha(project_root),"python":platform.python_version(),"dependencies":dependencies,"source_hashes":{source_name(p,project_root):file_sha256(p) for p in source_paths},"inputs":inputs})
         yield root,manifest
+        generated=manifest.get("generated_artifacts",[])
+        if generated:expected.update(_expected_paths(generated))
+        manifest["required_artifacts"]=sorted(expected)
         actual={p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="manifest.json"}
         missing=expected-actual;unexpected=actual-expected
         if missing or unexpected:raise RuntimeError(f"Artifact contract mismatch; missing={sorted(missing)}, unexpected={sorted(unexpected)}")

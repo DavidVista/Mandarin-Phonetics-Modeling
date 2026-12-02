@@ -1,10 +1,12 @@
 """Independent offline Human agreement report shared by reference and encoder workflows."""
 import json
 from html import escape
+from .labels import system_label
 
 STYLE = '\n:root{--ink:#292330;--muted:#596171;--accent:#234b6b;--line:#ded7e5;--soft:#efe8f5}*{box-sizing:border-box}body{margin:0;background:#f5f1f7;color:var(--ink);font:15px/1.55 system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:36px 24px 60px}header,section{background:white;border:1px solid var(--line);border-radius:14px;padding:24px 28px;margin-bottom:18px}.eyebrow{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--accent);margin:0}h1{font-size:32px;line-height:1.2;margin:8px 0 12px}h2{font-size:20px;margin:0 0 8px}p{margin:8px 0;color:var(--muted)}.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px}select{font:inherit;padding:9px 12px;border:1px solid #c8bdd2;border-radius:8px;background:#faf7fc;color:var(--accent)}.badge{display:inline-block;background:var(--soft);border-radius:20px;padding:4px 12px;font-size:13px;color:var(--accent)}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin-top:16px}th,td{padding:13px 14px;text-align:right;border-bottom:1px solid #e8e2ed;white-space:nowrap}th{color:var(--muted);font-size:13px;font-weight:600}th:first-child,td:first-child{text-align:left}tbody tr:hover{background:#faf7fc}.best{font-weight:750;color:var(--accent)}.hint{font-size:13px}details{margin-top:16px}summary{cursor:pointer;color:var(--accent);font-weight:600}a{color:var(--accent)}:focus-visible{outline:3px solid #9b7db7;outline-offset:3px}@media(max-width:600px){main{padding:16px 12px}header,section{padding:18px 16px}h1{font-size:27px}th,td{padding:10px}}\n'
 
 def render_page(path, data):
+    data = dict(data, system_labels={system: system_label(system) for system in data["systems"]})
     payload = json.dumps(data, ensure_ascii=False).replace('<', r'\u003c')
     title = escape(data['title'])
     html = TEMPLATE.replace('@@STYLE@@', STYLE).replace('@@TITLE@@', title).replace('@@DATA@@', payload)
@@ -23,7 +25,7 @@ TEMPLATE = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta 
 </main><script>
 const D=@@DATA@@;
 const el=id=>document.getElementById(id),cases=['All triples','Controlled match','Trade-off','Same mask','Same mask 000','Same mask others'];
-const display=s=>s.replace('components-acoustic-lambda-','Components + Acoustic · λ=').replace('syllable-acoustic-lambda-','Syllable + Acoustic · λ=').replace('pretrained-bert','Pretrained BERT').replace(/^syllable$/,'Syllable').replace(/^components$/,'Components').replace(/^acoustic$/,'Acoustic');
+const display=s=>D.system_labels[s]??s;
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function table(headers,rows){return '<table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 const fmt=(v,p=false)=>v===null||v===undefined?'—':p?(v*100).toFixed(1)+'%':v.toFixed(3);

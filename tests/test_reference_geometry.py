@@ -145,17 +145,17 @@ class ReferenceGeometryTests(unittest.TestCase):
         self.assertNotIn("char-zh-cn-geometry-v1", page)
         inventory = json.loads((result / "data/inventory.json").read_text())
         self.assertEqual(inventory["labels"], sorted(fixture.fixture_labels))
-        stems = ("dimsim-distances", "base-cosine-distances", "zh-cn-cosine-distances")
-        self.assertEqual({path.name for path in (result / "figures").iterdir()},
-                         {f"{stem}.{suffix}" for stem in stems for suffix in ("png", "eps", "metadata.json")} |
-                         {f"reference-dimsim-agreement-radar.{suffix}" for suffix in ("png", "eps", "metadata.json", "csv")})
-        self.assertIn('figures/reference-dimsim-agreement-radar.png', page)
-        metadata = [json.loads((result / f"figures/{stem}.metadata.json").read_text()) for stem in stems]
-        self.assertEqual(metadata[1]["resolved_data"]["color_limits"], metadata[2]["resolved_data"]["color_limits"])
-        self.assertTrue(all(item["resolved_figure"]["xlabel"] == "Candidate"
-                            and item["resolved_figure"]["ylabel"] == "Anchor"
-                            and not item["resolved_data"]["axis_tick_labels"] for item in metadata))
-        self.assertTrue(all(f"figures/{stem}.png" in page for stem in stems))
+        figures = result / 'figures/reference-geometry/distance-maps'
+        stems = ('distances-dimsim', 'distances-wav2vec2-base', 'distances-wav2vec2-zh-cn')
+        for stem in stems:
+            for suffix in ('png', 'eps', 'metadata.json'):
+                self.assertTrue((figures / f'{stem}.{suffix}').is_file())
+            self.assertIn(f'figures/reference-geometry/distance-maps/{stem}.png', page)
+        metadata = [json.loads((figures / f'{stem}.metadata.json').read_text()) for stem in stems]
+        self.assertEqual(metadata[1]['resolved_data']['color_limits'], metadata[2]['resolved_data']['color_limits'])
+        self.assertFalse(list((result / 'figures').rglob('*.csv')))
+        for png in (result / 'figures').rglob('*.png'):
+            self.assertTrue(png.with_suffix('.eps').is_file())
         self.assertTrue((result / "tables/dimsim_agreement.csv").is_file())
         with np.load(result / "data/distances.npz", allow_pickle=False) as data:
             self.assertTrue(np.all(data["distances"].diagonal(axis1=1, axis2=2) == 0))

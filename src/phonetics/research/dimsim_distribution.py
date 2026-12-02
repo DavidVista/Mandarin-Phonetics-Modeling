@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from .artifacts import file_sha256, research_run
 from ..evaluation.distribution import compute_retained_population, retained_distribution_data, summarize_population
-from ..visualization.distribution import render_distribution
+from ..visualization.pipeline import render_report_figures
 
 @dataclass(frozen=True)
 class DimsimDistributionConfig:
@@ -15,8 +15,8 @@ class DimsimDistributionConfig:
 
 def run_dimsim_distribution(config: DimsimDistributionConfig):
     package=Path(__file__).parents[1]; viz=package/"visualization"
-    sources=[Path(__file__),Path(__file__).with_name("artifacts.py"),package/"evaluation"/"distribution.py",package/"evaluation"/"dimsim.py",package/"evaluation"/"geometry_bundle.py",package/"bundles.py",viz/"core.py",viz/"distribution.py",viz/"style.toml",viz/"registry.toml"]
-    expected={"config.json","data/distribution_plot_data.npz","data/component_shares.json","tables/distribution_bins.csv","tables/overlap_masks.csv","tables/component_shares.csv","diagnostics/validation.json","figures/dimsim-distributions.png","figures/dimsim-distributions.eps","figures/dimsim-distributions.metadata.json","figures/component-overlap-distributions.png","figures/component-overlap-distributions.eps","figures/component-overlap-distributions.metadata.json","figures/dimsim-component-contributions.png","figures/dimsim-component-contributions.eps","figures/dimsim-component-contributions.metadata.json"}
+    sources=[Path(__file__),Path(__file__).with_name("artifacts.py"),package/"evaluation"/"distribution.py",package/"evaluation"/"dimsim.py",package/"evaluation"/"geometry_bundle.py",package/"bundles.py",viz/"core.py",viz/"atomic.py",viz/"pipeline.py",viz/"inputs.py",viz/"labels.py",viz/"style.toml",viz/"registry.toml"]
+    expected={"config.json","data/distribution_plot_data.npz","data/component_shares.json","tables/distribution_bins.csv","tables/overlap_masks.csv","tables/component_shares.csv","diagnostics/validation.json"}
     expected.add("tables/descriptive_summary.json")
     with research_run(config.project_root,"dimsim-distribution",config.run_id,[config.evaluation_root],config.resolved(),sources,expected) as (root,manifest):
         columns,validation=compute_retained_population(config.evaluation_root,expected_manifest_sha256=config.evaluation_manifest_sha256)
@@ -35,7 +35,10 @@ def run_dimsim_distribution(config: DimsimDistributionConfig):
         (root/"diagnostics/validation.json").write_text(json.dumps(validation,indent=2),encoding="utf-8")
         summary = summarize_population(columns, validation)
         (root/"tables/descriptive_summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False), encoding="utf-8")
-        data_hash=file_sha256(root/"data/distribution_plot_data.npz"); render_hash=file_sha256(viz/"distribution.py"); render_distribution(root/"data",root/"figures",render_hash)
+        data_hash=file_sha256(root/"data/distribution_plot_data.npz"); render_hash=file_sha256(viz/"atomic.py")
+        rendered=render_report_figures(root,"distribution","dimsim",provenance={"evaluation_manifest_sha256":config.evaluation_manifest_sha256})
+        manifest["generated_artifacts"]=[path.relative_to(root).as_posix() for path in rendered.paths]
+        manifest["generated_artifacts"].extend(path.with_suffix(".metadata.json").relative_to(root).as_posix() for path in rendered.paths if path.suffix==".png")
         manifest["scientific_provenance"]={"population":"complete unordered pairs on the selected evaluation inventory","pair_count":len(plot["distance"]),"evaluation_manifest_sha256":config.evaluation_manifest_sha256,"metric_provenance":validation["metric_provenance"],"plot_data_sha256":data_hash,"figure_source_sha256":render_hash,"intervals":"left-closed 10-unit bins with >=120 overflow","overlap_masks":"exact initial/final/tone equality bits"}; return root
 
 def main(argv=None):

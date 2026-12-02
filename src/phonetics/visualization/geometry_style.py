@@ -3,17 +3,11 @@ from ..objectives import parse_model_id
 
 
 def system_color(system):
-    fixed = {"DIMSIM": "#292330", "pretrained-bert": "#7f7f7f",
-             "syllable": "#1f77b4", "components": "#ff7f0e", "acoustic": "#2ca02c",
-             "components-acoustic-lambda-1": "#d62728",
-             "components-acoustic-lambda-3": "#9467bd",
-             "components-acoustic-lambda-10": "#8c564b",
-             "syllable-acoustic-lambda-1": "#e377c2"}
-    if system in ('Wav2vec2 base', 'Wav2vec2 zh-cn'):
-        from .core import load_protocol
-        return load_protocol().registry['semantics']['base' if system.endswith('base') else 'zh_cn']['color']
-    if system in fixed:
-        return fixed[system]
+    from .core import load_protocol
+    key = {'Wav2vec2 base': 'base', 'Wav2vec2 zh-cn': 'zh_cn'}.get(system, system)
+    semantics = load_protocol().registry['semantics']
+    if key in semantics:
+        return semantics[key]['color']
     from hashlib import sha256
     from colorsys import hls_to_rgb
     parse_model_id(system)

@@ -131,7 +131,8 @@ def publish_encoder(root, *, architecture, models, seeds, agreement, properties,
     """Publish the same products from local and portable SDK report paths."""
     from pathlib import Path
     from ..artifacts import write_json
-    from ..visualization.geometry_summaries import render_radar, render_properties, write_csv, add_links
+    from ..visualization.geometry_summaries import write_csv
+    from ..visualization.pipeline import render_report_figures
     root = Path(root)
     fixed = ['pretrained-bert', CONTROL]
     acoustic_rows = [dict(r, seed=seed) for seed in seeds for r in acoustic]
@@ -150,20 +151,13 @@ def publish_encoder(root, *, architecture, models, seeds, agreement, properties,
     provenance = dict(provenance, tolerance=tolerance,
         acoustic_estimand='Acoustic self-distance = 0; contextual Full Match compares different occurrences of one reading.',
         aggregation='mean and sample SD of seedwise metrics; fixed sources have no training-seed SD')
-    groups, skipped = radar_groups(architecture, models)
-    stems = []
-    for stem, panels in groups:
-        render_radar(root/'figures',stem,panels,summary,title=f'DIMSIM agreement · {architecture}',provenance=provenance)
-        stems.append(stem)
-    stems.append(render_properties(root/'figures',architecture,models,prop_summary,provenance=provenance))
-    write_json(root/'data/geometry_summaries.json',dict(figures=stems,skipped=skipped,
+    rendered = render_report_figures(root, 'geometry', architecture,
+        comparison_models=[*models, CONTROL], fixed_systems=fixed, provenance=provenance)
+    stems = [path.relative_to(root).as_posix() for path in rendered.paths if path.suffix == '.png']
+    write_json(root/'data/geometry_summaries.json',dict(figures=stems,skipped=rendered.skipped,
         aggregation=provenance['aggregation'],tolerance=tolerance,acoustic_estimand=provenance['acoustic_estimand'],
         homophony='Core: >10 occurrences and >=3 characters in every seed; equal reading weight; different-character mean distance versus one-component differences (011/101/110); ties receive half credit',
         polyphony='Main slice: >=2 occurrences per reading; triples within directions, directions within reading pairs, pairs within characters, equal character weight; matched controls retained separately'))
-    for r in skipped:
-        import warnings
-        warnings.warn(r['figure'] + ': ' + r['reason'], stacklevel=2)
-    add_links(root/'encoder_geometry.html',stems,skipped)
     from ..visualization.geometry_summaries import add_agreement_table
     add_agreement_table(root/'encoder_geometry.html', summary, [*models, CONTROL])
     page = root/'encoder_geometry.html'

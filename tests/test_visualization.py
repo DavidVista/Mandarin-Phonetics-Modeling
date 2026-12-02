@@ -17,6 +17,47 @@ def approved(td):
     s=td/"style.toml";r=td/"registry.toml";s.write_bytes((PKG/"style.toml").read_bytes());r.write_text((PKG/"registry.toml").read_text().replace('status = "draft"','status = "approved"',1));return viz.load_protocol(s,r)
 
 class Tests(unittest.TestCase):
+    def test_atomic_dimensions_and_resolved_style(self):
+        with matplotlib.rc_context():
+            p = viz.load_protocol(style_overrides={"font_scale": 1.5, "panel_width_mm": 100., "panel_aspect": 2., "line": {"data_pt": 2.}})
+            viz.apply_style(p)
+            fig, ax, cax = viz.atomic_layout(p, legend_rows=1)
+            bounds = ax.get_position()
+            size = fig.get_size_inches() * 25.4
+            self.assertAlmostEqual(bounds.width * size[0], 100.)
+            self.assertAlmostEqual(bounds.height * size[1], 50.)
+            self.assertEqual(matplotlib.rcParams["xtick.labelsize"], 12.)
+            self.assertEqual(matplotlib.rcParams["lines.linewidth"], 2.)
+            self.assertIsNone(cax)
+            square, axis, _ = viz.atomic_layout(p, projection="map")
+            box = axis.get_position()
+            inches = square.get_size_inches()
+            self.assertAlmostEqual(box.width * inches[0], box.height * inches[1])
+            with self.assertRaises(viz.VisualizationError):
+                viz.load_protocol(style_overrides={"font_scale": 0})
+            with self.assertRaises(viz.VisualizationError):
+                viz.load_protocol(style_overrides={"rcParams": {}})
+
+    def test_atomic_export_omits_prose_and_keeps_traceability(self):
+        with tempfile.TemporaryDirectory() as folder, matplotlib.rc_context():
+            p = viz.load_protocol(style_overrides={"font_scale": 1.1})
+            viz.apply_style(p)
+            fig, ax, _ = viz.atomic_layout(p, legend_rows=1)
+            viz.plot_ecdf(ax, {"base": [0, .5], "zh_cn": [.2, .8]}, p.figure("pilot_ecdf"), p)
+            ax.set_title("Omit title")
+            note = ax.text(.5, .5, "Omit note")
+            fig.suptitle("Omit heading")
+            legend = viz.shared_legend(fig, [ax], p)
+            paths = viz.export_figure(fig, folder, "atomic", "pilot_ecdf", p, scientific_provenance={"source_digest": "0" * 64})
+            self.assertTrue(all(path.stat().st_size for path in paths))
+            self.assertEqual(ax.get_title(), "")
+            self.assertFalse(note.get_visible())
+            self.assertTrue(legend.get_visible())
+            self.assertTrue(ax.get_xlabel())
+            metadata = json.loads((Path(folder) / "atomic.metadata.json").read_text())
+            self.assertEqual(metadata["style_overrides"], {"font_scale": 1.1})
+            self.assertEqual(metadata["resolved_style"]["schema"]["version"], 2)
+
     def setUp(self):
         existing = set(plt.get_fignums())
         self.addCleanup(self.close_new_figures, existing)

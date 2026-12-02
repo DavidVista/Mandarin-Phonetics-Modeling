@@ -15,6 +15,16 @@ def _print_progress(message):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="phonetics")
     commands = parser.add_subparsers(dest="command", required=True)
+    figures = commands.add_parser('render-figures', help='Render atomic PNG/EPS figures from saved artifacts')
+    figures.add_argument('--config', required=True, help='Rendering TOML configuration')
+    figures.add_argument('--input-root')
+    figures.add_argument('--output-root')
+    figures.add_argument('--font-scale', type=float)
+    figures.add_argument('--panel-width-mm', type=float)
+    figures.add_argument('--panel-aspect', type=float)
+    figures.add_argument('--set-style', action='append', default=[], metavar='KEY=VALUE')
+    figures.add_argument('--only', help='Comma-separated figure request IDs')
+    figures.add_argument('--overwrite', action='store_true', default=None)
     download = commands.add_parser("download-sounds", help="Download and verify the official Mandarin archive")
     download.add_argument("--output", required=True, help="Source bundle directory; existing content must match the source pin")
     download.add_argument("--timeout", type=float, default=60, help="Network read timeout in seconds")
@@ -66,7 +76,17 @@ def main(argv=None):
     train.add_argument("--allow-training", action="store_true")
     args = parser.parse_args(argv)
     try:
-        if args.command in ("extract-hidden-states", "import-hidden-states"):
+        if args.command == 'render-figures':
+            from .visualization.config import parse_style_settings, render_from_config
+            style = parse_style_settings(args.set_style)
+            for key in ('font_scale', 'panel_width_mm', 'panel_aspect'):
+                if getattr(args, key) is not None:
+                    style[key] = getattr(args, key)
+            result = render_from_config(args.config, input_root=args.input_root, output_root=args.output_root,
+                                        style_overrides=style, only=None if args.only is None else args.only.split(','),
+                                        overwrite=args.overwrite)
+            print(json.dumps(result, sort_keys=True))
+        elif args.command in ("extract-hidden-states", "import-hidden-states"):
             from .pipeline import load_config
             from .encoder_jobs import extract_configured, import_hidden_states
             config = load_config(args.config)

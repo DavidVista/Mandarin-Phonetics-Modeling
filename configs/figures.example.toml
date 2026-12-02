@@ -1,0 +1,163 @@
+# Independent rendering configuration v1: phonetics render-figures --config <file>.
+# Paths are illustrative and are not tied to an archived run.
+schema_version = 1
+input_root = "../generated"
+output_root = "../generated/rendered"
+
+[export]
+formats = ["png", "eps"]
+dpi = 300
+overwrite = false
+
+# A single style applies to the whole invocation. No arbitrary rcParams.
+# Detailed appearance settings belong to the shared visualization protocol.
+[style]
+font_scale = 1.0
+panel_width_mm = 120.0
+panel_aspect = 1.3333333333333333
+
+[style.font]
+tick_pt = 8.0
+legend_pt = 8.0
+axis_label_pt = 9.0
+
+[style.layout]
+left_mm = 14.0
+right_mm = 5.0
+bottom_mm = 12.0
+top_mm = 5.0
+legend_row_mm = 8.0
+legend_gap_mm = 3.0
+
+[style.line]
+data_pt = 1.2
+interval_pt = 0.9
+
+[style.marker]
+size_pt = 4.0
+
+[style.content]
+axis_labels = true
+
+[[sources]]
+id = "encoder-training"
+mode = "bilstm"
+kind = "training"
+runs = { syllable = "runs/syllable/run-1", components = "runs/components/run-1", acoustic = "runs/acoustic/run-1" }
+
+[[sources]]
+id = "encoder-geometry"
+mode = "bilstm"
+kind = "geometry"
+path = "reports/encoder-geometry"
+
+[[sources]]
+id = "reference"
+mode = "reference"
+kind = "reference-geometry"
+path = "reports/reference-geometry"
+
+[[sources]]
+id = "distribution"
+mode = "dimsim"
+kind = "distribution"
+path = "reports/dimsim-distribution"
+
+[[figures]]
+id = "objectives"
+source = "encoder-training"
+kind = "training-objective"
+models = "all"
+splits = ["train", "validation"]
+
+[[figures]]
+id = "validation"
+source = "encoder-training"
+kind = "training-validation"
+models = "all"
+metrics = ["syllable_accuracy", "joint_ift_accuracy", "component_ce", "cosine", "initials_accuracy", "finals_accuracy", "tones_accuracy", "invalid_if_rate"]
+
+[[figures]]
+id = "distances"
+source = "encoder-geometry"
+kind = "distance-map"
+models = "all"
+
+[[figures]]
+id = "neighborhoods"
+source = "encoder-geometry"
+kind = "neighborhood-map"
+models = "all"
+
+[[figures]]
+id = "properties"
+source = "encoder-geometry"
+kind = "properties"
+models = "all"
+metrics = ["homophony", "polyphony"]
+
+[[figures]]
+id = "agreement"
+source = "encoder-geometry"
+kind = "agreement-forest"
+models = "all"
+metrics = ["spearman", "controlled-match", "trade-off", "same-mask", "same-mask-000", "same-mask-others"]
+
+[[figures]]
+id = "objectives-radar"
+kind = "agreement-radar"
+models = ["syllable", "components", "acoustic", "components-acoustic-lambda-3"]
+source = "encoder-geometry"
+
+[[figures]]
+id = "lambda-radar"
+kind = "agreement-radar"
+models = ["components", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10"]
+source = "encoder-geometry"
+
+[[figures]]
+id = "syllable-alignment-radar"
+kind = "agreement-radar"
+models = ["syllable", "syllable-acoustic-lambda-1"]
+source = "encoder-geometry"
+
+[[figures]]
+id = "components-alignment-radar"
+kind = "agreement-radar"
+models = ["components", "components-acoustic-lambda-1"]
+source = "encoder-geometry"
+
+[[figures]]
+id = "mask-profile"
+source = "encoder-geometry"
+kind = "mask-coefficients"
+models = ["syllable", "components", "acoustic"]
+
+[[figures]]
+id = "reference-distances"
+source = "reference"
+kind = "distance-map"
+models = "all"
+
+[[figures]]
+id = "reference-radar"
+source = "reference"
+kind = "agreement-radar"
+models = "all"
+
+[[figures]]
+id = "distributions"
+source = "distribution"
+kind = "distribution"
+metrics = ["full-histogram", "ecdf", "detail-histogram"]
+
+[[figures]]
+id = "overlap"
+source = "distribution"
+kind = "overlap-ecdf"
+matches = [0, 1, 2, 3]
+
+[[figures]]
+id = "contributions"
+source = "distribution"
+kind = "component-contributions"

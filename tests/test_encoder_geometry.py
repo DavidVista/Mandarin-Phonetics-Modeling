@@ -243,27 +243,26 @@ class EncoderGeometryTests(unittest.TestCase):
         self.assertTrue((result / 'human-agreement/pairs.csv').is_file())
         self.assertTrue((result / 'tables/comparison_coverage.csv').is_file())
         self.assertEqual(len(list((result / "views").glob("*.js"))), len(seeds) + 1)
-        from phonetics.research.geometry_summaries import radar_groups
-        groups, _ = radar_groups('BiLSTM', models)
-        self.assertEqual(len(list((result / "figures").glob("*.png"))), 2 * len(models) + 5 + len(groups))
-        self.assertTrue((result / 'figures/dimsim-agreement-forest.metadata.json').is_file())
+        figure_root = result / 'figures/bilstm-geometry'
+        self.assertEqual(len(list((figure_root / 'distance-maps').glob('*.png'))), len(models))
+        self.assertEqual(len(list((figure_root / 'neighborhood-maps').glob('*.png'))), len(models) + 1)
+        self.assertTrue((figure_root / 'agreement/agreement-controlled-match.metadata.json').is_file())
         self.assertFalse((result / 'human-agreement/figures/human-agreement-forest.png').exists())
         self.assertTrue((result / 'tables/agreement_summary.csv').is_file())
-        self.assertTrue((result / 'figures/bilstm-homophony-polyphony.metadata.json').is_file())
-        figure = result / "figures" / "residual-histograms-by-mask"
-        self.assertTrue(figure.with_suffix(".png").read_bytes().startswith(b"\x89PNG"))
-        self.assertTrue(figure.with_suffix(".eps").read_bytes().startswith(b"%!PS-Adobe"))
-        metadata = json.loads(figure.with_suffix(".metadata.json").read_text(encoding="utf-8"))
-        self.assertEqual(metadata["scientific_provenance"]["tail_cutoff_ties"], "include")
-        order = metadata["resolved_data"]["models"]
-        self.assertEqual(set(order), set(models))
-        if "components-acoustic-lambda-3" in models:
-            self.assertLess(order.index("components-acoustic-lambda-3"), order.index("components-acoustic-lambda-10"))
+        properties = result / 'figures/bilstm-geometry/properties'
+        self.assertFalse(list((result / 'figures').rglob('*homophony-polyphony*')))
+        self.assertTrue(all(path.stem in {'properties-homophony', 'properties-polyphony'} for path in properties.glob('*.png')))
+        self.assertFalse(list((result / 'figures').rglob('*residual*')))
+        self.assertFalse(list((result / 'figures').rglob('*.csv')))
+        for png in (result / 'figures').rglob('*.png'):
+            self.assertTrue(png.with_suffix('.eps').is_file())
         self.assertIn("planned_triples", (result / "tables/controlled_match.csv").read_text())
         self.assertIn("valid_full_matches", (result / "tables/coverage.csv").read_text())
         self.assertIn("Component mismatch count", (result / "tables/pairwise_spearman.csv").read_text())
         self.assertIn("model_ties", (result / "tables/same_mask_agreement.csv").read_text())
         page = (result / "encoder_geometry.html").read_text(encoding="utf-8")
+        self.assertNotIn('figures/residual-histograms', page)
+        self.assertNotIn('figures/mask-coefficients.png', page)
         for name in ("shared_character_residual", "polyphony_summary", "same_mask_breakdown"):
             self.assertIn(f"tables/{name}_across_seeds.csv", page)
         self.assertIn("BiLSTM evaluation report", page)

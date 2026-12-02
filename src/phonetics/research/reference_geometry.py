@@ -17,7 +17,7 @@ from ..evaluation.geometry_bundle import validate_geometry_bundle
 from ..evaluation.acoustic_reference import EXTRACTION, load_embedding_bundle
 from ..evaluation.reference_geometry import SYSTEMS, SLICES, TRANSITIONS, evaluate_geometry
 from ..pinyin import parse_components
-from ..visualization.reference_geometry import render_distance_maps, render_page
+from ..visualization.reference_geometry import render_page
 
 _MODELS = {
     "base_root": "facebook/wav2vec2-base",
@@ -168,22 +168,12 @@ def run_reference_geometry(root, parameters, pins):
             writer.writeheader()
             writer.writerows(rows)
     figure_inputs = {name: sha256_file(root / name) for name in ("data/distances.npz", "data/inventory.json")}
-    render_distance_maps(root / "figures", common, distances, maps["component_order"], provenance={
-        "source_digest": content_hash(figure_inputs), "source_artifacts": figure_inputs,
-        "input_manifests": pins,
-    })
     render_page(root / "reference_geometry.html", common, [components[label] for label in common],
                 distances, maps, tables, evaluation_id=identity["evaluation_id"],
                 excluded=identity["excluded_pinyin"], tolerance=tolerance)
-    from .geometry_summaries import agreement_records, aggregate, AXES
-    from ..visualization.geometry_summaries import render_radar, add_links
-    records = agreement_records(tables, seed=0)
-    summary = aggregate(records, SYSTEMS[1:], AXES, [0], fixed=SYSTEMS)
-    render_radar(root/'figures', 'reference-dimsim-agreement-radar', [list(SYSTEMS[1:])], summary,
-        title='DIMSIM agreement · Reference models', provenance={
-            'source_digest': content_hash(figure_inputs), 'source_artifacts': figure_inputs,
-            'input_manifests': pins, 'tolerance': tolerance, 'diagonal': 'Acoustic self-distance = 0'})
-    add_links(root/'reference_geometry.html', ['reference-dimsim-agreement-radar'])
+    from ..visualization.pipeline import render_report_figures
+    render_report_figures(root, 'reference-geometry', 'reference', provenance={
+        'source_artifacts': figure_inputs, 'input_manifests': pins, 'tolerance': tolerance})
     from .human_agreement import publish_primary_coverage
     publish_primary_coverage(root, tables, tolerance=tolerance)
     if parameters.get('human_agreement', False):

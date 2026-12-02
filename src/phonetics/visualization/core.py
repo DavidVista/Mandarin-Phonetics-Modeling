@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from hashlib import sha256
-import json, math, os, re, shutil, tomllib
+import copy, json, math, os, re, shutil, tomllib
 from pathlib import Path
 from typing import Any
 import numpy as np
@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parent; STYLE_PATH=ROOT/"style.toml"; REGISTRY_PAT
 DISTANCE_COLORS = ("#F8F5FC", "#C7B8E6", "#50346F")
 COMPONENT_FILLS = {"initial": DISTANCE_COLORS[1], "final": "#F8B89E", "tone": "#D5697F"}
 class VisualizationError(ValueError): """An actionable protocol violation."""
-STYLE_KEYS={"schema":{"version"},"font":{"family","axis_label_pt","tick_pt","legend_pt","panel_heading_pt","panel_letter_pt","annotation_pt","normal_weight","panel_letter_weight"},"color":{"background","foreground","secondary","tertiary","quaternary"},"line":{"data_pt","axes_pt","reference_pt","interval_pt","caps_pt"},"marker":{"size_pt","edge_pt","face","markevery_target"},"layout":{"single_width_mm","multi_width_mm","panel_aspect","left_mm","right_mm","bottom_mm","top_mm","hgap_mm","vgap_mm","legend_row_mm","legend_gap_mm","default_columns"},"axes":{"grid","minor_ticks","tick_direction","major_length_pt","major_width_pt","major_pad_pt","major_target","panel_label_x_mm","panel_label_y_mm"},"legend":{"max_per_row","handle_length_em","column_spacing_em","location"},"histogram":{"density","fill","bootstrap_bins"},"export":{"formats","dpi","transparent","overwrite"},"backend":{"rcparams"}}
+STYLE_KEYS={"content":{"titles","panel_letters","annotations","tables","axis_labels"},"schema":{"version"},"font":{"family","axis_label_pt","tick_pt","legend_pt","panel_heading_pt","panel_letter_pt","annotation_pt","normal_weight","panel_letter_weight"},"color":{"background","foreground","secondary","tertiary","quaternary"},"line":{"data_pt","axes_pt","reference_pt","interval_pt","caps_pt"},"marker":{"size_pt","edge_pt","face","markevery_target"},"layout":{"panel_width_mm","colorbar_width_mm","colorbar_gap_mm","single_width_mm","multi_width_mm","panel_aspect","left_mm","right_mm","bottom_mm","top_mm","hgap_mm","vgap_mm","legend_row_mm","legend_gap_mm","default_columns"},"axes":{"grid","minor_ticks","tick_direction","major_length_pt","major_width_pt","major_pad_pt","major_target","panel_label_x_mm","panel_label_y_mm"},"legend":{"max_per_row","handle_length_em","column_spacing_em","location"},"histogram":{"density","fill","bootstrap_bins"},"export":{"formats","dpi","transparent","overwrite"},"backend":{"rcparams"}}
 FIGURE_KEYS={"status","kind","name","xlabel","ylabel","series","order","scale","bin_rule","bins","density","columns","xlim","ylim","edges_start","edges_stop","edges_count","colorbar_label","color_scale_group","colormap"};SEMANTIC_KEYS={"label","color","linestyle","marker"};ALLOWED_RCPARAMS={"pdf.fonttype","ps.fonttype","svg.fonttype"}
 def _read(p):raw=Path(p).read_bytes();return tomllib.loads(raw.decode()),raw
 def _unknown(d,a,w):
@@ -18,19 +18,129 @@ def _unknown(d,a,w):
  if e:raise VisualizationError(f"Unknown key(s) in {w}: {', '.join(sorted(e))}")
 def _positive(v,n):
  if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) or v<=0:raise VisualizationError(f"{n} must be finite and positive")
+
+def resolve_style(base, overrides):
+ """Resolve one invocation-wide style without changing its source files."""
+ result=copy.deepcopy(base)
+ if not isinstance(overrides,dict):raise VisualizationError("style overrides must be a mapping")
+ _unknown(overrides,{"font_scale","panel_width_mm","panel_aspect","font","line","marker","layout","legend","axes","content"},"style overrides")
+ allowed={
+  "font":{"axis_label_pt","tick_pt","legend_pt","annotation_pt"},
+  "line":set(base["line"]),
+  "marker":{"size_pt","edge_pt"},
+  "layout":{"left_mm","right_mm","bottom_mm","top_mm","legend_row_mm","legend_gap_mm","colorbar_width_mm","colorbar_gap_mm"},
+  "legend":{"max_per_row","handle_length_em","column_spacing_em"},
+  "axes":{"major_length_pt","major_width_pt","major_pad_pt","major_target"},
+  "content":{"axis_labels"},
+ }
+ for section,keys in allowed.items():
+  values=overrides.get(section,{})
+  if not isinstance(values,dict):raise VisualizationError(f"style.{section} must be a mapping")
+  _unknown(values,keys,f"style.{section}")
+  for key,value in values.items():
+   if section=="content":
+    if not isinstance(value,bool):raise VisualizationError(f"style.content.{key} must be boolean")
+   else:
+    _positive(value,f"style.{section}.{key}")
+    if key in {"max_per_row","major_target"} and not isinstance(value,int):raise VisualizationError(f"{key} must be an integer")
+   result[section][key]=value
+ for key in ("panel_width_mm","panel_aspect"):
+  if key in overrides:
+   _positive(overrides[key],f"style.{key}");result["layout"][key]=overrides[key]
+ scale=overrides.get("font_scale",1.)
+ _positive(scale,"style.font_scale")
+ for key in result["font"]:
+  if key.endswith("_pt"):result["font"][key]*=scale
+ return result
+
+def apply_content(fig,p):
+ """Keep scientific axes and legends; omit publication prose and tables."""
+ c=p.style["content"]
+ if not c["titles"]:
+  for text in fig.texts:text.set_visible(False)
+ for ax in fig.axes:
+  if not c["titles"]:
+   for location in ("left","center","right"):ax.set_title("",loc=location)
+  if not c["annotations"]:
+   for text in ax.texts:text.set_visible(False)
+  if not c["tables"]:
+   for table in ax.tables:table.set_visible(False)
+  if not c["axis_labels"]:ax.set(xlabel="",ylabel="")
+
+def fit_atomic_content(fig,p):
+ """Grow canvas margins from rendered decorations, preserving panel size."""
+ apply_content(fig,p)
+ padding=2*fig.dpi/72
+ for _ in range(3):
+  fig.canvas.draw();renderer=fig.canvas.get_renderer()
+  width,height=fig.get_size_inches()*fig.dpi
+  boxes=[ax.get_tightbbox(renderer) for ax in fig.axes if ax.get_visible()]
+  boxes.extend(legend.get_window_extent(renderer) for legend in fig.legends if legend.get_visible())
+  boxes=[box for box in boxes if box is not None and np.isfinite(box.extents).all()]
+  if not boxes:return
+  left=max(0,padding-min(box.x0 for box in boxes));right=max(0,max(box.x1 for box in boxes)+padding-width)
+  bottom=max(0,padding-min(box.y0 for box in boxes));top=max(0,max(box.y1 for box in boxes)+padding-height)
+  if max(left,right,bottom,top)<.5:return
+  positions=[ax.get_window_extent(renderer).frozen() for ax in fig.axes]
+  new_width,new_height=width+left+right,height+bottom+top
+  fig.set_size_inches(new_width/fig.dpi,new_height/fig.dpi,forward=False)
+  for ax,box in zip(fig.axes,positions):
+   ax.set_position([(box.x0+left)/new_width,(box.y0+bottom)/new_height,box.width/new_width,box.height/new_height])
+ # The ordinary export clipping check remains the final authority.
+
+def atomic_layout(p,*,projection="rectilinear",legend_rows=0,colorbar=False,row_labels=(),polar_labels=(),rotated_labels=(),minimum_height_mm=None):
+ """Create one panel in physical units, with optional legend/colorbar space."""
+ import matplotlib.pyplot as plt
+ from matplotlib.ticker import MaxNLocator
+ if projection not in {"rectilinear","polar","map"}:raise VisualizationError("Unsupported atomic projection")
+ if isinstance(legend_rows,bool) or not isinstance(legend_rows,int) or legend_rows<0:raise VisualizationError("legend_rows must be a nonnegative integer")
+ if not isinstance(colorbar,bool):raise VisualizationError("colorbar must be boolean")
+ l=dict(p.style["layout"]);a=p.style["axes"];pw=l["panel_width_mm"]
+ if row_labels or polar_labels or rotated_labels:
+  from matplotlib.font_manager import FontProperties
+  from matplotlib.textpath import TextPath
+  font=FontProperties(family=p.style["font"]["family"],size=p.style["font"]["tick_pt"])
+  def text_width(labels):
+   return max((TextPath((0,0),line,prop=font).get_extents().width for label in labels for line in str(label).splitlines() if line),default=0)*MM_PER_INCH/72
+  if row_labels:l["left_mm"]=max(l["left_mm"],text_width(row_labels)+8)
+  if polar_labels:
+   allowance=text_width(polar_labels)+8
+   l["left_mm"]=max(l["left_mm"],allowance);l["right_mm"]=max(l["right_mm"],allowance)
+   vertical=3*p.style["font"]["tick_pt"]*MM_PER_INCH/72+6
+   l["bottom_mm"]=max(l["bottom_mm"],vertical);l["top_mm"]=max(l["top_mm"],vertical)
+  if rotated_labels:
+   allowance=text_width(rotated_labels)/math.sqrt(2)+3*p.style["font"]["tick_pt"]*MM_PER_INCH/72+6
+   l["bottom_mm"]=max(l["bottom_mm"],allowance)
+ ph=pw if projection in {"polar","map"} else pw/l["panel_aspect"]
+ if minimum_height_mm is not None:
+  _positive(minimum_height_mm,"minimum_height_mm");ph=max(ph,minimum_height_mm)
+ leg=legend_rows*l["legend_row_mm"]+(l["legend_gap_mm"] if legend_rows else 0)
+ # Reserve the same text allowance as the left axis, beyond the colorbar.
+ extra=l["colorbar_gap_mm"]+l["colorbar_width_mm"]+l["left_mm"] if colorbar else 0
+ width=l["left_mm"]+pw+extra+l["right_mm"]
+ height=l["bottom_mm"]+ph+l["top_mm"]+leg
+ fig=plt.figure(figsize=(width/MM_PER_INCH,height/MM_PER_INCH))
+ ax=fig.add_axes([l["left_mm"]/width,l["bottom_mm"]/height,pw/width,ph/height],projection="polar" if projection=="polar" else None)
+ ax.tick_params(direction="in",length=a["major_length_pt"],width=a["major_width_pt"],pad=a["major_pad_pt"])
+ ax.minorticks_off();ax.grid(False)
+ if projection!="polar":
+  ax.xaxis.set_major_locator(MaxNLocator(a["major_target"]));ax.yaxis.set_major_locator(MaxNLocator(a["major_target"]))
+ cax=fig.add_axes([(l["left_mm"]+pw+l["colorbar_gap_mm"])/width,l["bottom_mm"]/height,l["colorbar_width_mm"]/width,ph/height]) if colorbar else None
+ return fig,ax,cax
+
 @dataclass(frozen=True)
 class Protocol:
- style:dict[str,Any];registry:dict[str,Any];style_hash:str;registry_hash:str;style_path:Path;registry_path:Path
+ style:dict[str,Any];registry:dict[str,Any];style_hash:str;registry_hash:str;style_path:Path;registry_path:Path;style_overrides:dict[str,Any]
  def figure(self,fid):
   try:return self.registry["figures"][fid]
   except KeyError as e:raise VisualizationError(f"Unknown figure ID: {fid}") from e
-def load_protocol(style_path=STYLE_PATH,registry_path=REGISTRY_PATH):
+def load_protocol(style_path=STYLE_PATH,registry_path=REGISTRY_PATH,*,style_overrides=None):
  sp=Path(style_path).resolve();rp=Path(registry_path).resolve();s,sr=_read(sp);r,rr=_read(rp);_unknown(s,set(STYLE_KEYS),"style root")
  for sec,keys in STYLE_KEYS.items():
   if sec not in s:raise VisualizationError(f"Missing style section: {sec}")
   _unknown(s[sec],keys,f"style.{sec}");missing=keys-set(s[sec])
   if missing:raise VisualizationError(f"Missing key(s) in style.{sec}: {', '.join(sorted(missing))}")
- if s["schema"]["version"]!=1:raise VisualizationError("Unsupported style schema version")
+ if s["schema"]["version"]!=2:raise VisualizationError("Unsupported style schema version")
  if not isinstance(s["font"]["family"],str) or not s["font"]["family"].strip():raise VisualizationError("font.family must be a nonempty family name")
  for k,v in s["font"].items():
   if k.endswith("_pt"):_positive(v,f"font.{k}")
@@ -50,7 +160,7 @@ def load_protocol(style_path=STYLE_PATH,registry_path=REGISTRY_PATH):
  for fid,f in r["figures"].items():
   _unknown(f,FIGURE_KEYS,f"figures.{fid}");req={"status","kind","name","xlabel","ylabel","series","order","scale"}
   if req-set(f):raise VisualizationError(f"Missing required registry keys for {fid}")
-  if f["status"] not in {"draft","approved"} or f["kind"] not in {"ecdf","histogram","bootstrap_histogram","distribution_triptych","stacked_bar","dotplot","line_histogram","distance_map","radar"} or f["scale"] not in {"linear","log"}:raise VisualizationError(f"Invalid status/kind/scale for {fid}")
+  if f["status"] not in {"draft","approved"} or f["kind"] not in {"ecdf","histogram","bootstrap_histogram","distribution_triptych","stacked_bar","dotplot","line","line_histogram","distance_map","radar"} or f["scale"] not in {"linear","log"}:raise VisualizationError(f"Invalid status/kind/scale for {fid}")
   if not all(isinstance(f[k],str) and f[k].strip() for k in ("name","xlabel","ylabel")):raise VisualizationError(f"Invalid labels for {fid}")
   if f["series"]!=f["order"] or not f["series"] or len(set(f["series"]))!=len(f["series"]) or set(f["series"])-set(r["semantics"]):raise VisualizationError(f"Invalid series/order for {fid}")
   map_fields={"colorbar_label","color_scale_group","colormap"}
@@ -72,10 +182,14 @@ def load_protocol(style_path=STYLE_PATH,registry_path=REGISTRY_PATH):
    if f["kind"]=="bootstrap_histogram" and "bins" not in f:raise VisualizationError(f"Bootstrap histogram requires bins for {fid}")
   edgekeys={"edges_start","edges_stop","edges_count"}&set(f)
   if edgekeys and (edgekeys!={"edges_start","edges_stop","edges_count"} or not all(isinstance(f[k],(int,float)) and not isinstance(f[k],bool) and math.isfinite(f[k]) for k in ("edges_start","edges_stop")) or f["edges_stop"]<=f["edges_start"] or isinstance(f["edges_count"],bool) or not isinstance(f["edges_count"],int) or f["edges_count"]<2):raise VisualizationError(f"Invalid edge specification for {fid}")
- return Protocol(s,r,sha256(sr).hexdigest(),sha256(rr).hexdigest(),sp,rp)
+ for key,value in s["content"].items():
+  if not isinstance(value,bool):raise VisualizationError(f"content.{key} must be boolean")
+ overrides=copy.deepcopy(style_overrides or {})
+ s=resolve_style(s,overrides)
+ return Protocol(s,r,sha256(sr).hexdigest(),sha256(rr).hexdigest(),sp,rp,overrides)
 def _integrity(p):
  if sha256(p.style_path.read_bytes()).hexdigest()!=p.style_hash or sha256(p.registry_path.read_bytes()).hexdigest()!=p.registry_hash:raise VisualizationError("Protocol files changed; reload")
- if tomllib.loads(p.style_path.read_text(encoding="utf-8"))!=p.style or tomllib.loads(p.registry_path.read_text(encoding="utf-8"))!=p.registry:raise VisualizationError("Protocol mappings were mutated; reload")
+ if resolve_style(tomllib.loads(p.style_path.read_text(encoding="utf-8")),p.style_overrides)!=p.style or tomllib.loads(p.registry_path.read_text(encoding="utf-8"))!=p.registry:raise VisualizationError("Protocol mappings were mutated; reload")
 def require_font(family):
  from matplotlib import font_manager
  if not any(f.name.casefold()==family.casefold() for f in font_manager.fontManager.ttflist):
@@ -100,7 +214,7 @@ def layout(n,p,*,columns=None,legend_rows=0,width_mm=None):
  if pw<=0:raise VisualizationError("width_mm is too small for physical margins")
  ph=pw/l["panel_aspect"];leg=legend_rows*l["legend_row_mm"]+(l["legend_gap_mm"] if legend_rows else 0);height=l["bottom_mm"]+l["top_mm"]+leg+rows*ph+(rows-1)*l["vgap_mm"];fig=plt.figure(figsize=(width/MM_PER_INCH,height/MM_PER_INCH));axes=[];a=p.style["axes"]
  for i in range(n):
-  row=i//cols;nr=min(cols,n-row*cols);col=i%cols;x=l["left_mm"]+(cols-nr)*(pw+l["hgap_mm"])/2+col*(pw+l["hgap_mm"]);y=l["bottom_mm"]+(rows-1-row)*(ph+l["vgap_mm"]);ax=fig.add_axes([x/width,y/height,pw/width,ph/height]);axes.append(ax);ax.tick_params(top=False,right=False,bottom=True,left=True,direction="in",length=a["major_length_pt"],width=a["major_width_pt"],pad=a["major_pad_pt"]);ax.minorticks_off();ax.grid(False);ax.xaxis.set_major_locator(MaxNLocator(a["major_target"]));ax.yaxis.set_major_locator(MaxNLocator(a["major_target"]));ax.text(a["panel_label_x_mm"]/pw,1+a["panel_label_y_mm"]/ph,chr(97+i),transform=ax.transAxes,fontsize=p.style["font"]["panel_letter_pt"],fontweight=p.style["font"]["panel_letter_weight"],va="bottom")
+  row=i//cols;nr=min(cols,n-row*cols);col=i%cols;x=l["left_mm"]+(cols-nr)*(pw+l["hgap_mm"])/2+col*(pw+l["hgap_mm"]);y=l["bottom_mm"]+(rows-1-row)*(ph+l["vgap_mm"]);ax=fig.add_axes([x/width,y/height,pw/width,ph/height]);axes.append(ax);ax.tick_params(top=False,right=False,bottom=True,left=True,direction="in",length=a["major_length_pt"],width=a["major_width_pt"],pad=a["major_pad_pt"]);ax.minorticks_off();ax.grid(False);ax.xaxis.set_major_locator(MaxNLocator(a["major_target"]));ax.yaxis.set_major_locator(MaxNLocator(a["major_target"]));ax.text(a["panel_label_x_mm"]/pw,1+a["panel_label_y_mm"]/ph,chr(97+i),transform=ax.transAxes,fontsize=p.style["font"]["panel_letter_pt"],fontweight=p.style["font"]["panel_letter_weight"],va="bottom") if p.style["content"]["panel_letters"] else None
  return fig,axes
 def finite(values,*,policy="raise"):
  if policy not in {"raise","drop"}:raise VisualizationError("finite_policy must be raise or drop")
@@ -129,7 +243,7 @@ def plot_histogram(ax,series,figure,p,*,edges=None,finite_policy="raise"):
 def shared_legend(fig,axes,p,*,rows=1):
  h,l=axes[0].get_legend_handles_labels();c=p.style["legend"];return fig.legend(h,l,loc=c["location"],ncol=min(c["max_per_row"],max(1,int(np.ceil(len(l)/rows)))),frameon=False,handlelength=c["handle_length_em"],columnspacing=c["column_spacing_em"])
 def export_figure(fig,output_dir,stem,figure_id,p,*,scientific_provenance,overwrite=None):
- _integrity(p);spec=p.figure(figure_id)
+ _integrity(p);apply_content(fig,p);spec=p.figure(figure_id)
  if spec["status"]!="approved":raise VisualizationError(f"Figure {figure_id!r} is draft; approval required")
  if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*",stem) or stem in {".",".."}:raise VisualizationError("Unsafe export stem")
  prov=dict(scientific_provenance)
@@ -165,7 +279,7 @@ def export_figure(fig,output_dir,stem,figure_id,p,*,scientific_provenance,overwr
   if not a.get_visible():continue
   b=a.get_window_extent(renderer)
   if b.width and b.height and (b.x0<box.x0-1 or b.y0<box.y0-1 or b.x1>box.x1+1 or b.y1>box.y1+1):raise VisualizationError(f"Visible text or legend is clipped: {a.get_text() if isinstance(a, Text) else type(a).__name__!r}; bounds={b.bounds}; canvas={box.bounds}")
- meta={"schema_version":1,"config_schema_version":p.style["schema"]["version"],"figure_id":figure_id,"style_hash":p.style_hash,"registry_hash":p.registry_hash,"resolved_style":p.style,"resolved_figure":spec,"resolved_data":getattr(fig,"_phonetics_resolution",{}),"scientific_provenance":prov};temps=[]
+ meta={"schema_version":1,"config_schema_version":p.style["schema"]["version"],"figure_id":figure_id,"style_hash":p.style_hash,"registry_hash":p.registry_hash,"resolved_style":p.style,"style_overrides":p.style_overrides,"resolved_style_hash":sha256(json.dumps(p.style,sort_keys=True).encode()).hexdigest(),"resolved_figure":spec,"resolved_data":getattr(fig,"_phonetics_resolution",{}),"scientific_provenance":prov};temps=[]
  try:
   for dest in paths:
    t=dest.with_name(dest.stem+".tmp"+dest.suffix);temps.append(t)
@@ -182,7 +296,7 @@ def create_snapshot(destination,p):
  if d.exists():raise FileExistsError("Snapshot destination must be new")
  d.mkdir(parents=True);srcs={"__init__.py":ROOT/"__init__.py","core.py":ROOT/"core.py","README.md":ROOT/"README.md","style.toml":p.style_path,"registry.toml":p.registry_path};hashes={}
  for n,src in srcs.items():shutil.copy2(src,d/n);hashes[n]=sha256((d/n).read_bytes()).hexdigest()
- (d/"snapshot.json").write_text(json.dumps({"schema_version":1,"files":hashes,"style_hash":p.style_hash,"registry_hash":p.registry_hash},indent=2,sort_keys=True));return d
+ (d/"snapshot.json").write_text(json.dumps({"schema_version":1,"files":hashes,"style_hash":p.style_hash,"registry_hash":p.registry_hash,"style_overrides":p.style_overrides},indent=2,sort_keys=True));return d
 def verify_snapshot(destination):
  d=Path(destination);m=json.loads((d/"snapshot.json").read_text());expected={"__init__.py","core.py","README.md","style.toml","registry.toml"}
  if m.get("schema_version")!=1 or set(m.get("files",{}))!=expected or {x.name for x in d.iterdir()}!=expected|{"snapshot.json"}:raise VisualizationError("Invalid snapshot manifest or file set")

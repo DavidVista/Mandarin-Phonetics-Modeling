@@ -7,6 +7,7 @@ import numpy as np
 
 from .core import apply_style, export_figure, load_protocol
 from .geometry_style import system_color
+from .labels import system_label as _label
 
 METRICS = ('Spearman', 'Controlled match', 'Trade-off', 'Same mask', 'Same mask 000', 'Same mask others')
 MODEL_ORDER = ('syllable', 'components', 'acoustic', 'components-acoustic-lambda-1',
@@ -16,15 +17,6 @@ MODEL_ORDER = ('syllable', 'components', 'acoustic', 'components-acoustic-lambda
 
 def model_order(models):
     return [m for m in MODEL_ORDER if m in models] + sorted(set(models)-set(MODEL_ORDER))
-
-
-def _label(model):
-    if model.startswith('components-acoustic-lambda-'):
-        return 'C+A λ=' + model.split('lambda-')[1]
-    if model.startswith('syllable-acoustic-lambda-'):
-        return 'S+A λ=' + model.split('lambda-')[1]
-    return {'syllable':'Syllable', 'components':'Components', 'acoustic':'Acoustic',
-            'pretrained-bert':'Pretrained BERT'}.get(model, model)
 
 
 def primary_scores(summary):

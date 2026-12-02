@@ -1,5 +1,12 @@
 [schema]
-version = 1
+version = 2
+
+[content]
+titles = false
+panel_letters = false
+annotations = false
+tables = false
+axis_labels = true
 
 [font]
 family = "DejaVu Sans"
@@ -33,6 +40,9 @@ face = "white"
 markevery_target = 10
 
 [layout]
+panel_width_mm = 120.0
+colorbar_width_mm = 4.0
+colorbar_gap_mm = 5.0
 single_width_mm = 90.0
 multi_width_mm = 180.0
 panel_aspect = 1.3333333333333333

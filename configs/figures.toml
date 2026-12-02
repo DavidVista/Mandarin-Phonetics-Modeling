@@ -1,0 +1,310 @@
+# Independent rendering configuration v1: phonetics render-figures --config <file>.
+# Inputs: archive snapshot 2026-11-25. No training or inference is performed.
+schema_version = 1
+input_root = "../../archive/2026-11-25/notebook/project"
+output_root = "../../deliverables/figures-atomic"
+
+[export]
+formats = ["png", "eps"]
+dpi = 300
+overwrite = false
+
+# A single style applies to the whole invocation. No arbitrary rcParams.
+# Detailed appearance settings belong to the shared visualization protocol.
+[style]
+font_scale = 1.0
+panel_width_mm = 120.0
+panel_aspect = 1.3333333333333333
+
+[style.font]
+tick_pt = 8.0
+legend_pt = 8.0
+axis_label_pt = 9.0
+
+[style.layout]
+left_mm = 14.0
+right_mm = 5.0
+bottom_mm = 12.0
+top_mm = 5.0
+legend_row_mm = 8.0
+legend_gap_mm = 3.0
+
+[style.line]
+data_pt = 1.2
+interval_pt = 0.9
+
+[style.marker]
+size_pt = 4.0
+
+[style.content]
+axis_labels = true
+
+[[sources]]
+id = "bilstm-training"
+mode = "bilstm"
+kind = "training"
+[sources.runs]
+syllable = "runs/notebook/bilstm/syllable/run-1"
+components = "runs/notebook/bilstm/components/run-1"
+acoustic = "runs/notebook/bilstm/acoustic/run-1"
+components-acoustic-lambda-1 = "runs/notebook/bilstm/components-acoustic-lambda-1/run-1"
+components-acoustic-lambda-3 = "runs/notebook/bilstm/components-acoustic-lambda-3/run-1"
+components-acoustic-lambda-10 = "runs/notebook/bilstm/components-acoustic-lambda-10/run-1"
+syllable-acoustic-lambda-1 = "runs/notebook/bilstm/syllable-acoustic-lambda-1/run-1"
+
+[[sources]]
+id = "bert-training"
+mode = "bert"
+kind = "training"
+[sources.runs]
+components = "runs/notebook/bert/components/run-1"
+components-acoustic-lambda-1 = "runs/notebook/bert/components-acoustic-lambda-1/run-1"
+syllable-acoustic-lambda-1 = "runs/notebook/bert/syllable-acoustic-lambda-1/run-1"
+
+[[sources]]
+id = "bilstm-geometry"
+mode = "bilstm"
+kind = "geometry"
+path = "outputs/notebook/bilstm-geometry-polyphony"
+
+[[sources]]
+id = "bert-geometry"
+mode = "bert"
+kind = "geometry"
+path = "outputs/notebook/bert-geometry-extended"
+
+[[sources]]
+id = "bert-polyphony"
+mode = "bert"
+kind = "geometry"
+path = "outputs/notebook/bert-geometry-polyphony"
+
+[[sources]]
+id = "reference"
+mode = "reference"
+kind = "reference-geometry"
+path = "outputs/notebook/bilstm-reference-geometry"
+
+[[sources]]
+id = "distribution"
+mode = "dimsim"
+kind = "distribution"
+path = "outputs/notebook/bilstm-dimsim-distribution/outputs/dimsim-distribution/bilstm-dimsim-distribution"
+
+[[figures]]
+id = "bilstm-objectives"
+source = "bilstm-training"
+kind = "training-objective"
+models = "all"
+splits = ["train", "validation"]
+
+[[figures]]
+id = "bilstm-validation"
+source = "bilstm-training"
+kind = "training-validation"
+models = "all"
+metrics = ["syllable_accuracy", "joint_ift_accuracy", "component_ce", "cosine", "initials_accuracy", "finals_accuracy", "tones_accuracy", "invalid_if_rate"]
+
+[[figures]]
+id = "bert-objectives"
+source = "bert-training"
+kind = "training-objective"
+models = "all"
+splits = ["train", "validation"]
+
+[[figures]]
+id = "bert-validation"
+source = "bert-training"
+kind = "training-validation"
+models = "all"
+metrics = ["syllable_accuracy", "joint_ift_accuracy", "component_ce", "cosine", "initials_accuracy", "finals_accuracy", "tones_accuracy", "invalid_if_rate"]
+
+[[figures]]
+id = "bilstm-distances"
+source = "bilstm-geometry"
+kind = "distance-map"
+models = ["syllable", "components", "acoustic", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bilstm-agreement"
+source = "bilstm-geometry"
+kind = "agreement-forest"
+models = ["syllable", "components", "acoustic", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10", "syllable-acoustic-lambda-1"]
+metrics = ["spearman", "controlled-match", "trade-off", "same-mask", "same-mask-000", "same-mask-others"]
+
+[[figures]]
+id = "bilstm-objectives-radar"
+kind = "agreement-radar"
+models = ["syllable", "components", "acoustic", "components-acoustic-lambda-3"]
+source = "bilstm-geometry"
+
+[[figures]]
+id = "bilstm-lambda-radar"
+kind = "agreement-radar"
+models = ["components", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10"]
+source = "bilstm-geometry"
+
+[[figures]]
+id = "bilstm-syllable-alignment-radar"
+kind = "agreement-radar"
+models = ["syllable", "syllable-acoustic-lambda-1"]
+source = "bilstm-geometry"
+
+[[figures]]
+id = "bilstm-components-alignment-radar"
+kind = "agreement-radar"
+models = ["components", "components-acoustic-lambda-1"]
+source = "bilstm-geometry"
+
+[[figures]]
+id = "bilstm-mask-profile"
+source = "bilstm-geometry"
+kind = "mask-coefficients"
+models = ["syllable", "components", "acoustic", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bert-distances"
+source = "bert-geometry"
+kind = "distance-map"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bert-agreement"
+source = "bert-geometry"
+kind = "agreement-forest"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+metrics = ["spearman", "controlled-match", "trade-off", "same-mask", "same-mask-000", "same-mask-others"]
+
+[[figures]]
+id = "bert-radar"
+source = "bert-geometry"
+kind = "agreement-radar"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bert-mask-profile"
+source = "bert-geometry"
+kind = "mask-coefficients"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bert-context-distances"
+source = "bert-polyphony"
+kind = "distance-map"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bert-context-agreement"
+source = "bert-polyphony"
+kind = "agreement-forest"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+metrics = ["spearman", "controlled-match", "trade-off", "same-mask", "same-mask-000", "same-mask-others"]
+
+[[figures]]
+id = "bert-context-radar"
+source = "bert-polyphony"
+kind = "agreement-radar"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bert-context-mask-profile"
+source = "bert-polyphony"
+kind = "mask-coefficients"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bilstm-neighborhoods"
+source = "bilstm-geometry"
+kind = "neighborhood-map"
+models = ["DIMSIM", "syllable", "components", "acoustic", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bert-neighborhoods"
+source = "bert-polyphony"
+kind = "neighborhood-map"
+models = ["DIMSIM", "pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+
+[[figures]]
+id = "bilstm-homophony"
+source = "bilstm-geometry"
+kind = "properties"
+models = ["syllable", "components", "acoustic", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10", "syllable-acoustic-lambda-1"]
+metrics = ["homophony"]
+[figures.axes]
+xlim = [45.0, 100.0]
+xstep = 10.0
+
+[[figures]]
+id = "bilstm-polyphony"
+source = "bilstm-geometry"
+kind = "properties"
+models = ["syllable", "components", "acoustic", "components-acoustic-lambda-1", "components-acoustic-lambda-3", "components-acoustic-lambda-10", "syllable-acoustic-lambda-1"]
+metrics = ["polyphony"]
+[figures.axes]
+xlim = [60.0, 80.0]
+xstep = 2.0
+
+[[figures]]
+id = "bert-homophony"
+source = "bert-geometry"
+kind = "properties"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+metrics = ["homophony"]
+[figures.axes]
+xlim = [45.0, 100.0]
+xstep = 10.0
+
+[[figures]]
+id = "bert-context-homophony"
+source = "bert-polyphony"
+kind = "properties"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+metrics = ["homophony"]
+[figures.axes]
+xlim = [45.0, 100.0]
+xstep = 10.0
+
+[[figures]]
+id = "bert-polyphony"
+source = "bert-polyphony"
+kind = "properties"
+models = ["pretrained-bert", "components", "components-acoustic-lambda-1", "syllable-acoustic-lambda-1"]
+metrics = ["polyphony"]
+[figures.axes]
+xlim = [60.0, 80.0]
+xstep = 2.0
+
+[[figures]]
+id = "bilstm-reference-mask"
+source = "bilstm-geometry"
+kind = "mask-coefficients"
+models = ["DIMSIM"]
+
+[[figures]]
+id = "reference-distances"
+source = "reference"
+kind = "distance-map"
+models = "all"
+
+[[figures]]
+id = "reference-radar"
+source = "reference"
+kind = "agreement-radar"
+models = ["Wav2vec2 base", "Wav2vec2 zh-cn"]
+
+[[figures]]
+id = "dimsim-distributions"
+source = "distribution"
+kind = "distribution"
+metrics = ["full-histogram", "ecdf", "detail-histogram"]
+
+[[figures]]
+id = "dimsim-overlap"
+source = "distribution"
+kind = "overlap-ecdf"
+matches = [0, 1, 2, 3]
+
+[[figures]]
+id = "dimsim-contributions"
+source = "distribution"
+kind = "component-contributions"

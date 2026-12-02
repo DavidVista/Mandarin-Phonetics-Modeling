@@ -157,11 +157,10 @@ def _dispatch(workflow, project_root, pins):
     params = copy.deepcopy(workflow['parameters'])
     if name == 'training-report':
         from .evaluation.encoder_extraction import pinned_bytes
-        from .visualization.training_curves import render_training_curves
+        from .visualization.pipeline import render_training_report
+        from .visualization.labels import system_label
 
         lines = ['# Training report', '']
-        curves = {}
-        selected_epochs = {}
         expected_population = None
         for model, directory in params['training_runs'].items():
             root = Path(directory)
@@ -188,27 +187,14 @@ def _dispatch(workflow, project_root, pins):
             if (summary.get('status') != 'complete' or not isinstance(results, list)
                     or sorted(row['seed'] for row in results) != sorted(seeds)):
                 raise ValueError(f'invalid training summary for {model}')
-            lines.extend([f'## {model}', '', '| Seed | Metric | Test value |', '| ---: | --- | ---: |'])
+            lines.extend([f'## {system_label(model)}', '', '| Seed | Metric | Test value |', '| ---: | --- | ---: |'])
             for seed in results:
                 lines.extend(f'| {seed["seed"]} | {metric} | {value:.6g} |'
                              for metric, value in sorted(seed['test_metrics'].items()))
             lines.append('')
-            histories = {}
-            for seed in seeds:
-                history = f'seed-{seed}/history.json'
-                if history in artifacts:
-                    histories[seed] = json.loads(pinned_bytes(root, history, artifacts[history]))['epochs']
-            if histories:
-                if set(histories) != set(seeds):
-                    raise ValueError(f'incomplete training histories for {model}')
-                curves[model] = histories
-                selected_epochs[model] = {row['seed']: row['best_epoch'] for row in results if 'best_epoch' in row}
         report = project_root / 'report.md'
-        if curves:
-            if set(curves) != set(params['training_runs']):
-                raise ValueError('training histories must cover every reported model')
-            outputs = render_training_curves(curves, project_root / 'learning-curves.png', selected_epochs)
-            lines.extend(['## Learning curves', '', *(f'- [{path.stem}]({path.name})' for path in outputs), ''])
+        rendered = render_training_report(project_root, params['training_runs'])
+        lines.extend(['## Learning curves', '', *(f'- [{path.stem} ({path.suffix[1:].upper()})]({path.relative_to(project_root).as_posix()})' for path in rendered.paths), ''])
         report.write_text('\n'.join(lines), encoding='utf-8')
         return report
     if name in ('dimsim-distribution', 'dimsim-parser-alignment'):

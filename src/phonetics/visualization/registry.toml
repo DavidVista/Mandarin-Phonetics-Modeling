@@ -1,6 +1,16 @@
 [schema]
 version = 1
 
+[figures.training_curve]
+status = "approved"
+kind = "line"
+name = "Training curve"
+xlabel = "Epoch"
+ylabel = "Value"
+series = ["encoder"]
+order = ["encoder"]
+scale = "linear"
+
 [figures.pilot_ecdf]
 status = "approved"
 kind = "ecdf"
@@ -158,32 +168,35 @@ marker = "^"
 
 
 
-[semantics.syllable]
-label = "Syllable"
-color = "#68518E"
+[semantics."syllable"]
+label = "Syll."
+color = "#1f77b4"
 linestyle = "solid"
 marker = "o"
-[semantics.components]
-label = "Components"
-color = "#B65245"
-linestyle = "dashed"
+
+[semantics."components"]
+label = "Comp."
+color = "#ff7f0e"
+linestyle = "solid"
 marker = "s"
-[semantics.acoustic]
+
+[semantics."acoustic"]
 label = "Acoustic"
-color = "#A13F60"
-linestyle = "dotted"
+color = "#2ca02c"
+linestyle = "solid"
 marker = "^"
+
 [semantics."components-acoustic-lambda-1"]
-label = "Combined \u03bb1"
-color = "#7B668F"
-linestyle = "dashdot"
+label = "C+A (λ = 1)"
+color = "#d62728"
+linestyle = "solid"
 marker = "D"
+
 [semantics."components-acoustic-lambda-10"]
-label = "Combined \u03bb10"
-color = "#8D5947"
+label = "C+A (λ = 10)"
+color = "#8c564b"
 linestyle = "solid"
 marker = "v"
-
 
 [semantics.dimsim]
 label = "DIMSIM"
@@ -448,3 +461,27 @@ series = ["encoder"]
 order = ["encoder"]
 scale = "linear"
 xlim = [45.0, 100.0]
+
+[semantics."components-acoustic-lambda-3"]
+label = "C+A (λ = 3)"
+color = "#9467bd"
+linestyle = "solid"
+marker = "o"
+
+[semantics."syllable-acoustic-lambda-1"]
+label = "S+A (λ = 1)"
+color = "#e377c2"
+linestyle = "solid"
+marker = "o"
+
+[semantics."pretrained-bert"]
+label = "Pretrained BERT"
+color = "#7f7f7f"
+linestyle = "solid"
+marker = "o"
+
+[semantics."DIMSIM"]
+label = "DIMSIM"
+color = "#292330"
+linestyle = "solid"
+marker = "o"

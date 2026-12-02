@@ -14,14 +14,10 @@ from ..evaluation.encoder_extraction import expected_unknown_positions, load_exp
 from ..evaluation.geometry_bundle import PAIRING_POLICY
 from ..evaluation.reference_geometry import component_masks, evaluate_geometry
 from ..visualization.encoder_geometry import rank_metrics, write_view, write_page
-from ..visualization.core import load_protocol
-from ..visualization.reference_geometry import render_distance_maps
-from ..visualization.residual_histograms import FIGURE_ID, render_residual_histograms, residual_histogram_seed
 from .reference_geometry import _read_reference
 from . import encoder_diagnostics as diagnostic
 from .shared_character import reading_counts, shared_pair_residuals
 from .polyphony import POLICY, plan_polyphony, evaluate_polyphony
-from ..visualization.geometry_figures import render_geometry_figures
 from .geometry_summaries import agreement_records, matched_acoustic, property_records, publish_encoder, acoustic_control_source
 
 BASELINE = "Component mismatch count"
@@ -230,11 +226,6 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
     primary_coverage = []
     agreement_rows = []
     coverage = []
-    protocol = load_protocol()
-    histogram_spec = protocol.figure(FIGURE_ID)
-    histogram_edges = np.linspace(histogram_spec["edges_start"], histogram_spec["edges_stop"],
-                                  histogram_spec["edges_count"])
-    histogram_seeds = []
     matrix_sum = None
     map_sum = {}
     with staging_directory(target) as stage:
@@ -333,7 +324,6 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
                                                                         for label in labels),
                                  "valid_full_matches": int(full_match.sum())})
             distances = np.stack(distances)
-            histogram_seeds.append(residual_histogram_seed(distances[1:], mask, labels, retained, histogram_edges))
             comparisons = np.concatenate((distances, baseline[None]))
             tables, maps = evaluate_geometry(labels, component_rows, comparisons,
                                              tolerance=tolerance, systems=(*systems, BASELINE), contextual=True)
@@ -424,31 +414,8 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
                    architecture=experiment["identity"]["config"]["architecture"]["encoder"]["type"],
                    evaluation=identity["evaluation_id"], excluded=identity["excluded_pinyin"],
                    tolerance=tolerance, systems=systems, seeds=seeds, diagnostics=diagnostics)
-        render_distance_maps(stage / "figures", labels, means[1:], map_sum["component_order"], encoder_models=models,
-                             architecture=architecture_name,
-                             provenance={"source_digest": content_hash(report_identity),
-                                         "evaluation_manifest_sha256": pins["evaluation"],
-                                         "hidden_export_manifests": export_pins,
-                                         "aggregation": "mean distance across seeds"})
-        render_residual_histograms(
-            stage / "figures", models, histogram_seeds, protocol=protocol, architecture=architecture_name,
-            provenance={"source_digest": content_hash(report_identity),
-                        "evaluation_manifest_sha256": pins["evaluation"],
-                        "hidden_export_manifests": export_pins,
-                        "aggregation": "mean of seedwise normalized histograms and tail shares",
-                        "tail_fraction": .05, "tail_cutoff_ties": "include",
-                        "dominant_character_fraction_exclusive": .5},
-        )
-        render_geometry_figures(stage / "figures", labels, means, map_sum, summary,
-                                systems=systems, provenance={"source_digest": content_hash(report_identity)},
-                                architecture=architecture_name)
         from .human_agreement import publish_primary_coverage
         publish_primary_coverage(stage, None, tolerance=tolerance, rows=primary_coverage)
-        from ..visualization.agreement_forests import primary_scores, render_forest
-        render_forest(stage / 'figures', primary_scores(summary), models=models,
-            architecture=architecture_name, reference='DIMSIM', seeds=seeds,
-            support=f'Primary inventory · {len(labels)} tonal readings · {len(seeds)} seeds',
-            provenance={'source_digest': content_hash(report_identity), 'inputs': report_identity})
         properties = property_records(diagnostic_rows['full_match'], all_tables['polyphony_summary'], core, models, seeds)
         publish_encoder(stage, architecture=architecture_name, models=models, seeds=seeds,
             agreement=agreement_rows, properties=properties, acoustic=acoustic_rows,
