@@ -93,6 +93,21 @@ assert restored == EXPECTED_SOURCE_SHA256
             self.assertFalse((Path(job['path']) / 'input').exists())
             self.assertFalse((Path(job['path']) / 'sdk').exists())
 
+    def test_selected_training_models_generate_only_requested_jobs(self):
+        from phonetics.notebooks import generate_notebooks
+
+        self.config['paths']['experiments'] = str(self.experiment.parent)
+        self.config['execution']['additional_model_ids'] = [
+            'components-acoustic-lambda-3', 'syllable-acoustic-lambda-10']
+        selected = ['syllable-acoustic-lambda-10', 'components-acoustic-lambda-3']
+        jobs = generate_notebooks(self.config, stage='training', model_ids=selected)
+        self.assertEqual([job['model_id'] for job in jobs], selected)
+
+        with self.assertRaisesRegex(ValueError, '--models'):
+            generate_notebooks(self.config, stage='training', model_ids=['pretrained-bert'])
+        with self.assertRaisesRegex(ValueError, '--models'):
+            generate_notebooks(self.config, stage='ready', model_ids=selected)
+
     def test_relocated_experiment_uses_current_path_and_preserves_old_job(self):
         import json, shutil
         first = create_job(self.config,'training',self.experiment,model_id='syllable')

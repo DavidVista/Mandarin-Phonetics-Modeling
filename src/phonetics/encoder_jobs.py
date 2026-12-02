@@ -91,7 +91,7 @@ def encoder_inputs(config, state=None):
 
 
 def validate_run_inventory(refs, experiment):
-    from .objectives import is_extension_model
+    from .objectives import is_trainable_objective
 
     models = experiment["identity"]["config"]["model_ids"]
     selected = set(refs) - {"experiment", "evaluation", "acoustic_reference"}
@@ -102,8 +102,8 @@ def validate_run_inventory(refs, experiment):
             from .bert import is_bert
             if not is_bert(experiment["identity"]["config"]):
                 raise ValueError("pretrained BERT requires a BERT experiment")
-        elif model not in models and not is_extension_model(model):
-            raise ValueError("evaluation source is not an experiment model or supported extension")
+        elif model not in models and not is_trainable_objective(model):
+            raise ValueError("evaluation source is not an experiment model or supported trainable objective")
     return [m for m in refs if m in selected]
 
 

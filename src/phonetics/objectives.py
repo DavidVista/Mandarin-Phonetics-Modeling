@@ -8,6 +8,7 @@ from numbers import Real
 BASE_MODEL_IDS = ("syllable", "components", "acoustic")
 COMBINED_PREFIX = "components-acoustic-lambda-"
 SYLLABLE_COMBINED_PREFIX = "syllable-acoustic-lambda-"
+COMBINED_MODEL_FAMILIES = ("components-acoustic", "syllable-acoustic")
 
 
 def combined_model_id(weight: Real, *, prefix: str = COMBINED_PREFIX) -> str:
@@ -46,8 +47,17 @@ def canonical_model_id(model_id: str) -> str:
     return family if weight is None else combined_model_id(weight, prefix=f"{family}-lambda-")
 
 
+def is_trainable_objective(model_id: str) -> bool:
+    """Check whether a model ID names a trainable objective supported by this bundle schema."""
+    try:
+        family, weight = parse_model_id(model_id)
+    except (TypeError, ValueError):
+        return False
+    if weight is None:
+        return family in BASE_MODEL_IDS
+    return family in COMBINED_MODEL_FAMILIES and canonical_model_id(model_id) == model_id
+
+
 def is_extension_model(model_id: str) -> bool:
-    """Check whether an objective can reuse an existing experiment bundle."""
-    return (model_id == "syllable" or
-            (isinstance(model_id, str) and model_id.startswith(SYLLABLE_COMBINED_PREFIX)
-             and canonical_model_id(model_id) == model_id))
+    """Backward-compatible alias for the reusable trainable-objective check."""
+    return is_trainable_objective(model_id)

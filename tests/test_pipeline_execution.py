@@ -14,7 +14,8 @@ sys.path.insert(0, str(PROJECT / 'src'))
 from phonetics.architecture import normalize_architecture
 from phonetics.artifacts import sha256_file, write_json
 from phonetics.bundles import seal_bundle
-from phonetics.execution import run_pipeline, load_state, _write_state, import_result, execute_job
+from phonetics.execution import (run_pipeline, load_state, _write_state, import_result, execute_job,
+                                 validate_execution_config)
 from phonetics.experiment import _validate_config
 from phonetics.pipeline import load_config
 import test_character_experiment as fixtures
@@ -361,6 +362,21 @@ class ExecutionTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             execute_job('missing', 'missing')
         self.assertNotIn('torch', sys.modules)
+
+    def test_additional_model_ids_accept_all_trainable_objective_families(self):
+        config = copy.deepcopy(self.config)
+        config['experiment']['model_ids'] = ['components']
+        config['execution']['additional_model_ids'] = [
+            'acoustic', 'components-acoustic-lambda-3', 'syllable-acoustic-lambda-10']
+        validate_execution_config(config, lambda path: path)
+
+        for model_id in ('pretrained-bert', 'components-acoustic', 'components-acoustic-lambda-3.0'):
+            config = copy.deepcopy(self.config)
+            config['experiment']['model_ids'] = ['components']
+            config['execution']['additional_model_ids'] = [model_id]
+            with self.subTest(model_id=model_id), self.assertRaisesRegex(
+                    ValueError, 'additional_model_ids'):
+                validate_execution_config(config, lambda path: path)
 
     def test_historical_architecture_remains_readable(self):
         old = {'embedding_dim': 64, 'sentence_bilstm_hidden_per_direction': 64, 'sentence_bilstm_layers': 1,

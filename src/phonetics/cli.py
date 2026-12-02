@@ -38,6 +38,8 @@ def main(argv=None):
     generate = commands.add_parser('generate-notebooks', help='Generate notebooks and portable input jobs from one config')
     generate.add_argument('--config', required=True)
     generate.add_argument('--stage', choices=('ready', 'acoustic', 'training', 'visualization', 'encoder-geometry'), default='ready')
+    generate.add_argument('--models', nargs='+', metavar='MODEL_ID',
+                          help='For training, generate only the selected model IDs')
     generate.add_argument('--refresh-sdk', action='store_true',
                           help='Use the current SDK for geometry or replace the pending training notebook')
     extraction = commands.add_parser("extract-hidden-states", help="Export one encoder model over its configured seeds")
@@ -108,7 +110,8 @@ def main(argv=None):
                     _print_progress(f"Notebook ready for {stage}: {result['notebook']}")
             elif args.command == 'generate-notebooks':
                 from .notebooks import generate_notebooks
-                result = {'jobs': generate_notebooks(config, stage=args.stage, refresh_sdk=args.refresh_sdk)}
+                result = {'jobs': generate_notebooks(config, stage=args.stage, refresh_sdk=args.refresh_sdk,
+                                                     model_ids=args.models)}
             elif args.command == 'import-result':
                 from .execution import _progress_step, import_result
                 with _progress_step(_print_progress, 'Verify and import notebook result'):

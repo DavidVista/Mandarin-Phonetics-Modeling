@@ -2,7 +2,8 @@
 import math
 import unittest
 
-from phonetics.objectives import canonical_model_id, combined_model_id, parse_model_id
+from phonetics.objectives import (canonical_model_id, combined_model_id, is_trainable_objective,
+                                  parse_model_id)
 from phonetics.experiment import _validate_config, default_experiment_config, training_epoch_limit
 
 
@@ -26,6 +27,17 @@ class ObjectiveIdentifierTests(unittest.TestCase):
                          "components-acoustic-lambda-../x"):
             with self.subTest(model_id=model_id), self.assertRaises(ValueError):
                 parse_model_id(model_id)
+
+    def test_reusable_trainable_objectives_are_not_limited_to_historical_inventory(self):
+        for model_id in ("syllable", "components", "acoustic",
+                         "components-acoustic-lambda-3", "syllable-acoustic-lambda-10",
+                         "components-acoustic-lambda--0.5"):
+            with self.subTest(model_id=model_id):
+                self.assertTrue(is_trainable_objective(model_id))
+        for model_id in ("pretrained-bert", "components-acoustic", "components-acoustic-lambda-3.0",
+                         "unknown", None):
+            with self.subTest(model_id=model_id):
+                self.assertFalse(is_trainable_objective(model_id))
 
     def test_config_accepts_arbitrary_objectives_and_rejects_alias_duplicates(self):
         cfg = default_experiment_config()

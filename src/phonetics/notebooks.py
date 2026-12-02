@@ -190,10 +190,22 @@ if job["stage"] == "training":
     return target
 
 
-def generate_notebooks(config, *, stage='ready', refresh_sdk=False):
+def generate_notebooks(config, *, stage='ready', refresh_sdk=False, model_ids=None):
     from .execution import create_job, load_state, refresh_training_sdk, training_model_ids
     if config['schema_version'] != 2:
         raise ValueError('notebook generation requires configuration schema 2')
+    if model_ids is not None:
+        available_models = training_model_ids(config)
+        if stage != 'training':
+            raise ValueError('--models is supported only with --stage training')
+        if (not isinstance(model_ids, list) or not model_ids
+                or any(not isinstance(model, str) for model in model_ids)
+                or len(model_ids) != len(set(model_ids))
+                or any(model not in available_models for model in model_ids)):
+            raise ValueError('--models must contain distinct configured training model IDs')
+        selected_models = list(model_ids)
+    else:
+        selected_models = None
     state = None
     if refresh_sdk:
         if stage not in ('training', 'encoder-geometry'):
@@ -202,6 +214,9 @@ def generate_notebooks(config, *, stage='ready', refresh_sdk=False):
             state = load_state(config, _allow_stale_sdk=True)
         if stage == 'training' and state['waiting'] and state['waiting']['stage'] != 'training':
             raise ValueError('--refresh-sdk cannot replace a pending non-training job')
+        if (stage == 'training' and selected_models is not None and state['waiting']
+                and state['waiting']['model_id'] not in selected_models):
+            raise ValueError('--models must include the pending training model when refreshing the SDK')
     if stage == "encoder-geometry":
         return generate_encoder_notebooks(config, state=state)
     paths = config['paths']
@@ -217,7 +232,8 @@ def generate_notebooks(config, *, stage='ready', refresh_sdk=False):
         if experiment.exists():
             if state is None and config['execution'].get('additional_model_ids'):
                 state = load_state(config)
-            for model_id in training_model_ids(config):
+            models = training_model_ids(config) if selected_models is None else selected_models
+            for model_id in models:
                 if state is not None and 'train:' + model_id in state['completed']:
                     continue
                 result.append(create_job(config, 'training', experiment, model_id=model_id, _generation=generation))
