@@ -133,9 +133,12 @@ At a notebook stage, `run` prints `status: waiting` and the notebook and job pat
 Download and extract the result ZIP. A training archive contains `runs/<experiment_id>/<model_id>/<run_id>/`. For manual transfer, merge the contents of the archive's `runs/` into the configured runs directory. To verify and register a pending job, pass the extracted archive root to the importer:
 
 ```sh
+phonetics register-job --config configs/notebook/experiment.bilstm.json --job path/to/generated/jobs/<job_id>
 phonetics import-result --config configs/notebook/experiment.bilstm.json --result path/to/extracted-result
 phonetics run --config configs/notebook/experiment.bilstm.json
 ```
+
+Use `register-job` when the notebook was created directly with `generate-notebooks`; it binds one generated training job to `state.waiting` before result import. Register and import one job at a time. The command verifies the configured experiment ID, run ID, experiment manifest SHA256, objective, SDK snapshot and notebook/job identity.
 
 The CLI checks the pending job identity, source snapshot, input pins, result inventory, parameters and completed seeds before publication. Checkpoint bytes are authenticated by hashes; result import does not deserialize them. Each objective has a separate notebook job; resume advances to the next configured objective.
 

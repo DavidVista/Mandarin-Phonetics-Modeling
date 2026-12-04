@@ -97,9 +97,12 @@ Notebook generation never executes an ML stage. Training generation validates th
 The dependency cell runs before project imports and installs supplementary packages only. Torch 2.11.0 must already be installed with the appropriate CPU/CUDA build for ML jobs. The final cell executes the stage and exports a result ZIP. Training archives preserve `runs/<experiment_id>/<model_id>/<run_id>/`, and the cell prints that path. For manual transfer, merge the contents of the archive's `runs/` directory into `paths.runs`. Keep the archive root with its receipt and manifest when importing a pending job. The importer accepts both the run tree and the legacy `payload/` layout. After an SDK upgrade, import a pending training result with the original config, state and job directory. The importer verifies the job against its recorded SDK and updates the state to the current SDK after successful import.
 
 ```sh
+phonetics register-job --config configs/notebook/experiment.bilstm.json --job path/to/generated/jobs/<job_id>
 phonetics import-result --config configs/notebook/experiment.bilstm.json --result downloaded/result
 phonetics run --config configs/notebook/experiment.bilstm.json
 ```
+
+When notebooks were generated directly with `generate-notebooks --models`, register the selected generated training job before importing its result. `register-job` writes the matching job to `state.waiting` after checking its experiment pin, objective, run ID, SDK snapshot and notebook identity. Register and import jobs sequentially; the result directory is the extracted ZIP root containing `receipt.json` and `manifest.json`.
 
 Import verifies outer and nested inventories, the pending job, original input manifest, source hashes, acoustic extraction parameters or training objective/config/seed completion, and checkpoint/log file hashes. It does not load checkpoint tensors. A wrong or incomplete result leaves the pending state intact. Existing different destination data is never overwritten. Imported acoustic targets continue directly into prepared/experiment assembly.
 

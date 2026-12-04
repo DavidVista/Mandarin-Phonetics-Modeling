@@ -1,12 +1,16 @@
 """Generate optional notebook clients from configured jobs and current SDK files."""
 from __future__ import annotations
 
+import ast
 import base64
+import binascii
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
 import tempfile
+import zlib
 
 from .artifacts import write_json
 from .architecture import BERT_REQUIREMENTS
@@ -40,14 +44,203 @@ def training_notebook_matches(path, job, install_dependencies):
         if (document["nbformat"] != 4 or metadata["job_id"] != job["job_id"]
                 or metadata["source_sha256"] != job["sources"]):
             return False
-        code = {cell["id"]: "".join(cell["source"]) for cell in document["cells"] if cell["cell_type"] == "code"}
+        code_cells = [cell for cell in document["cells"] if cell["cell_type"] == "code"]
+        if [cell.get("id") for cell in code_cells] != ["dependencies", "sdk", "configuration", "run"]:
+            return False
+        code = {cell["id"]: "".join(cell["source"]) for cell in code_cells}
         if not all(code.get(name, "").strip() for name in ("dependencies", "sdk", "configuration", "run")):
             return False
         # Read the dependency cell so notebooks generated before cache reuse still match.
         marker = ("subprocess.check_call(" if install_dependencies
                   else 'print("Install these dependencies before running:"')
-        return marker in code["dependencies"]
-    except (OSError, ValueError, KeyError, TypeError):
+        if marker not in code["dependencies"]:
+            return False
+        sdk_tree = ast.parse(code["sdk"])
+        literals = {}
+        for node in sdk_tree.body:
+            if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+                continue
+            target = node.targets[0]
+            if isinstance(target, ast.Name) and target.id in {"SDK_PAYLOAD", "EXPECTED_SOURCE_SHA256"}:
+                literals[target.id] = ast.literal_eval(node.value)
+        if set(literals) != {"SDK_PAYLOAD", "EXPECTED_SOURCE_SHA256"}:
+            return False
+        if literals["EXPECTED_SOURCE_SHA256"] != job["sources"]:
+            return False
+        sources = json.loads(gzip.decompress(base64.b64decode(literals["SDK_PAYLOAD"])))
+        if (not isinstance(sources, dict)
+                or not all(isinstance(name, str) and isinstance(body, str)
+                           for name, body in sources.items())):
+            return False
+        if set(sources) != set(job["sources"]):
+            return False
+        if {name: hashlib.sha256(body.encode("utf-8")).hexdigest()
+                for name, body in sources.items()} != job["sources"]:
+            return False
+        def top_level_values(tree):
+            for node in tree.body:
+                yield node
+                if isinstance(node, ast.Assign):
+                    yield node.value
+                elif isinstance(node, ast.Expr):
+                    yield node.value
+
+        def has_top_level_assignment(tree, name):
+            return any(isinstance(node, ast.Assign)
+                       and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
+                       for node in tree.body)
+
+        def target_names(target):
+            if isinstance(target, ast.Name):
+                yield target.id
+            elif isinstance(target, (ast.Tuple, ast.List)):
+                for element in target.elts:
+                    yield from target_names(element)
+            elif isinstance(target, ast.Starred):
+                yield from target_names(target.value)
+
+        def assignment_count(tree, name):
+            count = 0
+            for node in ast.walk(tree):
+                targets = []
+                if isinstance(node, ast.Assign):
+                    targets = node.targets
+                elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr, ast.For)):
+                    targets = [node.target]
+                if any(name in set(target_names(target)) for target in targets):
+                    count += 1
+            return count
+
+        def has_top_level_call(tree, name, *, keyword=None):
+            for node in top_level_values(tree):
+                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id != name:
+                    continue
+                if keyword is None or any(arg.arg == keyword and isinstance(arg.value, ast.Constant)
+                                          and arg.value.value is True for arg in node.keywords):
+                    return True
+            return False
+
+        def has_top_level_attribute_call(tree, base, attribute):
+            for node in top_level_values(tree):
+                if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == attribute):
+                    continue
+                value = node.func.value
+                if isinstance(value, ast.Name) and value.id == base:
+                    return True
+                if (isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name)
+                        and value.value.id == base):
+                    return True
+            return False
+
+        def has_top_level_import(tree, module, name):
+            return any(isinstance(node, ast.ImportFrom) and node.module == module
+                       and any(alias.name == name for alias in node.names) for node in tree.body)
+
+        def is_name(node, name):
+            return isinstance(node, ast.Name) and node.id == name
+
+        def is_call(node, name, args=()):
+            return (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == name and len(node.args) == len(args)
+                    and not node.keywords
+                    and all(is_name(actual, expected) for actual, expected in zip(node.args, args)))
+
+        sdk_tree = ast.parse(code["sdk"])
+        sdk_root_assignments = [node for node in sdk_tree.body
+                                if isinstance(node, ast.Assign)
+                                and any(isinstance(target, ast.Name) and target.id == "SDK_ROOT"
+                                        for target in node.targets)]
+        sdk_root_value = sdk_root_assignments[0].value if len(sdk_root_assignments) == 1 else None
+        if (assignment_count(sdk_tree, "SDK_PAYLOAD") != 1
+                or assignment_count(sdk_tree, "EXPECTED_SOURCE_SHA256") != 1
+                or assignment_count(sdk_tree, "SDK_TEMP") != 1
+                or assignment_count(sdk_tree, "SDK_ROOT") != 1
+                or not (isinstance(sdk_root_value, ast.Call) and is_name(sdk_root_value.func, "Path")
+                        and len(sdk_root_value.args) == 1 and not sdk_root_value.keywords
+                        and isinstance(sdk_root_value.args[0], ast.Attribute)
+                        and is_name(sdk_root_value.args[0].value, "SDK_TEMP")
+                        and sdk_root_value.args[0].attr == "name")):
+            return False
+        sdk_path_calls = [node for node in top_level_values(sdk_tree)
+                          if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                              and node.func.attr == "insert" and isinstance(node.func.value, ast.Attribute)
+                              and node.func.value.attr == "path" and isinstance(node.func.value.value, ast.Name)
+                              and node.func.value.value.id == "sys")]
+        if (len(sdk_path_calls) != 1 or len(sdk_path_calls[0].args) != 2
+                or sdk_path_calls[0].keywords
+                or not (isinstance(sdk_path_calls[0].args[0], ast.Constant)
+                        and sdk_path_calls[0].args[0].value == 0)
+                or not is_call(sdk_path_calls[0].args[1], "str", ("SDK_ROOT",))):
+            return False
+        required_configuration = (
+            f"JOB_ID = {job['job_id']!r}",
+            f"EXPECTED_INPUT_MANIFEST_SHA256 = {job['input_manifest_sha256']!r}",
+        )
+        if any(token not in code["configuration"] for token in required_configuration):
+            return False
+        configuration_tree = ast.parse(code["configuration"])
+        run_tree = ast.parse(code["run"])
+        validate_calls = [node for node in top_level_values(configuration_tree)
+                          if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                          and node.func.id == "validate_job"]
+        if (assignment_count(configuration_tree, "JOB_ID") != 1
+                or assignment_count(configuration_tree, "EXPECTED_INPUT_MANIFEST_SHA256") != 1
+                or assignment_count(sdk_tree, "SDK_ROOT") != 1
+                or assignment_count(configuration_tree, "SDK_ROOT") != 0
+                or assignment_count(run_tree, "SDK_ROOT") != 0
+                or assignment_count(configuration_tree, "JOB_PATH") != 1
+                or assignment_count(configuration_tree, "OUTPUT_PATH") != 1
+                or not has_top_level_import(configuration_tree, "phonetics.execution", "validate_job")
+                or len(validate_calls) != 1 or len(validate_calls[0].args) != 1
+                or not is_name(validate_calls[0].args[0], "JOB_PATH")):
+            return False
+        if job.get("external_input"):
+            if (not has_top_level_assignment(configuration_tree, "JOB_FILES")
+                    or assignment_count(configuration_tree, "JOB_FILES") != 1
+                    or assignment_count(configuration_tree, "INPUT_PATH") != 1):
+                return False
+        elif assignment_count(configuration_tree, "INPUT_PATH") != 0:
+            return False
+        if any(assignment_count(run_tree, name) for name in ("JOB_PATH", "OUTPUT_PATH", "INPUT_PATH")):
+            return False
+        execute_calls = [node for node in top_level_values(run_tree)
+                         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                         and node.func.id == "execute_job"]
+        exact_execute = False
+        if len(execute_calls) == 1:
+            call = execute_calls[0]
+            keyword_names = [keyword.arg for keyword in call.keywords]
+            keywords = {keyword.arg: keyword.value for keyword in call.keywords if keyword.arg is not None}
+            exact_execute = (len(call.args) == 2 and len(call.keywords) == 2
+                             and keyword_names == ["allow_execution", "input_path"]
+                             and is_name(call.args[0], "JOB_PATH")
+                             and is_name(call.args[1], "OUTPUT_PATH")
+                             and set(keywords) == {"allow_execution", "input_path"}
+                             and isinstance(keywords["allow_execution"], ast.Constant)
+                             and keywords["allow_execution"].value is True
+                             and isinstance(keywords["input_path"], ast.Call)
+                             and isinstance(keywords["input_path"].func, ast.Attribute)
+                             and isinstance(keywords["input_path"].func.value, ast.Call)
+                             and is_name(keywords["input_path"].func.value.func, "globals")
+                             and not keywords["input_path"].func.value.args
+                             and not keywords["input_path"].func.value.keywords
+                             and keywords["input_path"].func.attr == "get"
+                             and len(keywords["input_path"].args) == 1
+                             and not keywords["input_path"].keywords
+                             and isinstance(keywords["input_path"].args[0], ast.Constant)
+                             and keywords["input_path"].args[0].value == "INPUT_PATH")
+        required_run = (
+            has_top_level_import(run_tree, "phonetics.execution", "execute_job"),
+            exact_execute,
+            has_top_level_attribute_call(run_tree, "shutil", "make_archive"),
+            any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "print"
+                and node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value == "Result:"
+                for node in top_level_values(run_tree)),
+        )
+        return all(required_run)
+    except (OSError, EOFError, SyntaxError, ValueError, KeyError, TypeError, AttributeError,
+            binascii.Error, zlib.error):
         return False
 
 

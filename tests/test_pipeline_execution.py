@@ -13,7 +13,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / 'src'))
 from phonetics.architecture import normalize_architecture
 from phonetics.artifacts import sha256_file, write_json
-from phonetics.bundles import seal_bundle
+from phonetics.bundles import seal_bundle, validate_bundle
 from phonetics.execution import (run_pipeline, load_state, _write_state, import_result, execute_job,
                                  validate_execution_config)
 from phonetics.experiment import _validate_config
@@ -44,6 +44,11 @@ class ExecutionTests(unittest.TestCase):
 
     def mock_stage(self, config, stage, **kwargs):
         return self.acoustic if stage == 'prepare-embeddings' else self.experiment
+
+    def test_bundle_validation_resolves_parent_components(self):
+        candidate = self.experiment.parent / 'nested' / '..' / self.experiment.name
+        manifest = validate_bundle(candidate, 'character_experiment')
+        self.assertEqual(manifest['identity']['experiment_id'], self.experiment.name)
 
     def make_result(self, pending, *, run_tree=False, epoch_limit=None):
         from phonetics.execution import validate_job

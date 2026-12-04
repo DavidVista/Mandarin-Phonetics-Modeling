@@ -259,6 +259,58 @@ def _existing_training_job(config, experiment, model_id, experiment_pin, sources
             'model_id': model_id, 'workflow_id': None, 'sdk_sha256': content_hash(sources)}
 
 
+def register_pending_job(config, job_path):
+    """Register an already-generated training job as the notebook handoff."""
+    from .notebooks import training_notebook_matches
+
+    state = load_state(config, _allow_stale_sdk=True)
+    if state['waiting'] is not None:
+        raise ValueError('pipeline already has a pending notebook result')
+    _verify_completed_manifests(state)
+
+    root = Path(job_path).resolve()
+    recorded = _read(root / 'job.json')
+    if not isinstance(recorded.get('sources'), dict):
+        raise ValueError('generated job lacks its SDK snapshot')
+    # A job may have been generated before the current SDK changed. Validate
+    # its bundle against its own recorded snapshot; import_result will then
+    # use that snapshot while checking the returned result.
+    job = validate_job(root, expected_sources=recorded['sources'])
+    if job['stage'] != 'training':
+        raise ValueError('register-job accepts training jobs only')
+    model_id = job.get('parameters', {}).get('model_id')
+    if model_id not in training_model_ids(config):
+        raise ValueError('job objective is not configured for this run')
+    if job.get('experiment_id') != config['experiment_id']:
+        raise ValueError('job experiment differs from the configured experiment')
+    if job.get('parameters', {}).get('run_id') != config['execution']['run_id']:
+        raise ValueError('job run ID differs from the configured run ID')
+    if content_hash(job.get('input_config')) != content_hash(config['experiment']):
+        raise ValueError('job experiment configuration differs from the configured experiment')
+
+    experiment = Path(config['paths']['experiments']) / config['experiment_id']
+    if not experiment.is_dir():
+        raise ValueError('configured experiment bundle is missing')
+    if job.get('input_manifest_sha256') != _manifest_pin(experiment):
+        raise ValueError('job experiment bundle pin differs from the configured bundle')
+    expected_root = (Path(config['paths']['generated']).resolve() / 'jobs' / job['job_id'])
+    if root != expected_root:
+        raise ValueError('job path must be the configured generated job directory')
+    if 'train:' + model_id in state['completed']:
+        raise ValueError('job objective is already completed')
+
+    notebook = root.parent.parent / 'notebooks' / f"training-{job['job_id'][:16]}.ipynb"
+    if not notebook.is_file() or not training_notebook_matches(
+            notebook, job, config['notebooks']['install_dependencies']):
+        raise ValueError('generated training notebook is missing or does not match the job')
+    pending = {'job_id': job['job_id'], 'stage': 'training', 'path': str(root),
+               'notebook': str(notebook), 'model_id': model_id, 'workflow_id': None,
+               'sdk_sha256': content_hash(job['sources'])}
+    state['waiting'] = pending
+    _write_state(config['paths']['state'], state)
+    return pending
+
+
 def _pending_sdk(state):
     pending = state['waiting']
     if pending['stage'] == 'training' and 'sdk_sha256' in pending:

@@ -53,6 +53,9 @@ def main(argv=None):
     receive = commands.add_parser('import-result', help='Verify and import the pending notebook result')
     receive.add_argument('--config', required=True)
     receive.add_argument('--result', required=True, help='Extracted result directory containing receipt.json and manifest.json')
+    register = commands.add_parser('register-job', help='Register a generated training job for notebook result import')
+    register.add_argument('--config', required=True)
+    register.add_argument('--job', required=True, help='Generated job directory containing job.json and manifest.json')
     workflow = commands.add_parser('workflow', help='Run one configured report or visualization locally')
     workflow.add_argument('--config', required=True)
     workflow.add_argument('--id', required=True)
@@ -97,7 +100,7 @@ def main(argv=None):
             else:
                 path = import_hidden_states(config, args.model, args.result)
             print(json.dumps({"path": str(path)}))
-        elif args.command in ('run', 'generate-notebooks', 'import-result', 'workflow'):
+        elif args.command in ('run', 'generate-notebooks', 'register-job', 'import-result', 'workflow'):
             from .pipeline import load_config
             config = load_config(args.config)
             if args.command == 'run':
@@ -112,6 +115,11 @@ def main(argv=None):
                 from .notebooks import generate_notebooks
                 result = {'jobs': generate_notebooks(config, stage=args.stage, refresh_sdk=args.refresh_sdk,
                                                      model_ids=args.models)}
+            elif args.command == 'register-job':
+                from .execution import register_pending_job
+                pending = register_pending_job(config, args.job)
+                _print_progress(f"Registered pending notebook job: {pending['model_id']}")
+                result = {'pending': pending, 'status': 'registered'}
             elif args.command == 'import-result':
                 from .execution import _progress_step, import_result
                 with _progress_step(_print_progress, 'Verify and import notebook result'):

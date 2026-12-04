@@ -18,8 +18,11 @@ def content_hash(value):
 
 
 def validate_bundle(path, kind, *, identity=None):
-    root = Path(path).absolute()
-    if root.is_symlink() or not root.is_dir():
+    candidate = Path(path)
+    if candidate.is_symlink():
+        raise ValueError("bundle must be a non-symlink directory")
+    root = candidate.resolve()
+    if not root.is_dir():
         raise ValueError("bundle must be a non-symlink directory")
     manifest_path = safe_artifact(root, "manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
