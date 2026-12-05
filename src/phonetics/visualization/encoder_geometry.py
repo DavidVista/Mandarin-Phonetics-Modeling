@@ -239,7 +239,7 @@ function sharedCharProfile(view, models, across){
    across?fmt(row.delta_mean)+(row.delta_sd==null?'':' ± '+fmt(row.delta_sd)):fmt(row.delta),
    number(across?row.shared_pairs_matched_mean:row.shared_pairs_matched,1)]));
  const slices=['any_shared_character','shared_character_at_least_25pct'];
- return '<h2>Shared Char residual Δ</h2><p class="hint">Shared-character pairs minus matched controls.'+
+ return '<h2>Shared-character residual reduction difference</h2><p class="hint">Shared-character pairs minus matched controls. Residual reduction is mean_distance(mask) minus pair_distance; positive values mean closer than the mask mean, not improvement after training.'+
    (across?' Values are mean ± sample SD across seeds.':'')+'</p>'+
    slices.map((slice,index)=>{
      const selected=rows.filter(row=>row.slice===slice&&models.includes(settings.systems.indexOf(row.system)));

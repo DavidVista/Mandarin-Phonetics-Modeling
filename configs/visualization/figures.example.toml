@@ -1,8 +1,8 @@
 # Independent rendering configuration v1: phonetics render-figures --config <file>.
 # Paths are illustrative and are not tied to an archived run.
 schema_version = 1
-input_root = "../generated"
-output_root = "../generated/rendered"
+input_root = "../../generated"
+output_root = "../../generated/rendered"
 
 [export]
 formats = ["png", "eps"]

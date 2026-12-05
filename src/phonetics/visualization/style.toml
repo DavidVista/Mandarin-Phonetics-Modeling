@@ -73,6 +73,20 @@ handle_length_em = 2.4
 column_spacing_em = 1.2
 location = "upper center"
 
+[decoration]
+grid = true
+grid_color = "#9AA4B2"
+grid_alpha = 0.3
+grid_width_pt = 0.6
+panel_background = "#E8F0F7"
+panel_alpha = 0.45
+legend_background = "#FFFFFF"
+legend_alpha = 0.85
+legend_edge = "#A7ADB5"
+legend_edge_pt = 0.65
+legend_shadow_alpha = 0.35
+legend_shadow_offset_pt = 4.0
+
 [histogram]
 density = true
 fill = false

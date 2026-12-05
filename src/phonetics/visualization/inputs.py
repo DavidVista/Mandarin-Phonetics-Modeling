@@ -300,7 +300,7 @@ class ReportSource:
         rows = self.reader.table("mask_profiles", ("seed", "system", "mask", "mean_similarity"))
         records = [dict(row, seed=int(row["seed"]), metric=row["mask"], value=row["mean_similarity"])
                    for row in rows or []]
-        return summarize_seedwise(records, systems, [f"{i:03b}" for i in range(8)], self.seeds,
+        return summarize_seedwise(records, systems, [f"{i:03b}" for i in range(8)], self.config.get('seeds_by_system', self.seeds),
                                   notices=self.reader.notices, context=self.id,
                                   fixed=self.fixed_systems)
 
@@ -359,7 +359,10 @@ def summarize_seedwise(rows, systems, metrics, seeds, *, notices, context, fixed
         for metric in metrics:
             label = f"{context}/{system}/{metric}"
             selected = [row for row in rows if row["system"] == system and row["metric"] == metric]
-            expected = seeds if seeds else [None]
+            expected = seeds.get(system, []) if isinstance(seeds, dict) else seeds if seeds else [None]
+            if not expected:
+                notices.missing(label, "missing declared seed inventory")
+                continue
             observed = [row["seed"] for row in selected]
             if len(set(observed)) != len(observed) or set(observed) - set(expected):
                 raise ValueError(f"{label}: duplicate or unexpected seed rows")
@@ -417,7 +420,7 @@ def agreement_summary(source, systems=None, metrics=None):
             if metric in missing_metrics:
                 records.append(dict(row, seed=int(row["seed"]) if source.seeds else None,
                                     metric=metric, value=row[value_key]))
-    return summarize_seedwise(records, systems, metrics, source.seeds,
+    return summarize_seedwise(records, systems, metrics, source.config.get('seeds_by_system', source.seeds),
                               notices=source.reader.notices, context=source.id,
                               fixed=source.fixed_systems)
 
@@ -431,7 +434,7 @@ def properties_summary(source, systems=None, metrics=("homophony", "polyphony"))
     if unified in source.reader.manifest.get("artifacts", {}) or (source.publishing and (source.reader.root / unified).is_file()):
         rows = source.reader.table("representation_properties_seedwise", ("seed", "system", "metric", "value"))
         records = [dict(row, seed=int(row["seed"]), metric=row["metric"].lower()) for row in rows or []]
-        return summarize_seedwise(records, systems, metrics, source.seeds,
+        return summarize_seedwise(records, systems, metrics, source.config.get('seeds_by_system', source.seeds),
                                   notices=source.reader.notices, context=source.id,
                                   fixed=source.fixed_systems)
     records = []
@@ -493,6 +496,6 @@ def properties_summary(source, systems=None, metrics=("homophony", "polyphony"))
         for row in rows or []:
             if row["slice"] == "main" and row["population"] == "main":
                 records.append(dict(row, seed=int(row["seed"]), metric="polyphony", value=row["score"]))
-    return summarize_seedwise(records, systems, [metric for metric in metrics if metric not in unavailable], source.seeds,
+    return summarize_seedwise(records, systems, [metric for metric in metrics if metric not in unavailable], source.config.get('seeds_by_system', source.seeds),
                               notices=source.reader.notices, context=source.id,
                               fixed=source.fixed_systems)

@@ -36,9 +36,16 @@ def validate_bundle(path, kind, *, identity=None):
     if not isinstance(artifacts, dict) or not artifacts or "manifest.json" in artifacts:
         raise ValueError("invalid bundle artifacts")
     actual = set()
+    derived = root / 'human-agreement-derived'
+    if kind == 'encoder_geometry_report' and derived.exists():
+        sidecar = validate_bundle(derived, 'encoder_geometry_human_agreement')
+        if sidecar['identity'].get('source_manifest_sha256') != sha256_file(manifest_path):
+            raise ValueError('derived human agreement source manifest mismatch')
     for item in root.rglob("*"):
         if item.is_symlink():
             raise ValueError("bundle must not contain symlinks")
+        if kind == 'encoder_geometry_report' and derived in item.parents:
+            continue
         if item.is_file() and item != manifest_path:
             actual.add(item.relative_to(root).as_posix())
     if actual != set(artifacts):

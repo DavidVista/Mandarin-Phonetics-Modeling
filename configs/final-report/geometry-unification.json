@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "base": "../../..",
+  "recover_human": true,
+  "style_overrides": {
+    "font": {
+      "axis_label_pt": 12,
+      "tick_pt": 11,
+      "legend_pt": 11,
+      "panel_heading_pt": 13,
+      "panel_letter_pt": 13,
+      "panel_letter_weight": "bold"
+    }
+  },
+  "inputs": [
+    {
+      "path": "archive/2026-11-25/notebook/project/outputs/notebook/bilstm-geometry-extended",
+      "manifest_sha256": "3d85d949087bbcc0a44c5ec884d6f7d7c283b0ed864dcd8f941a524b6861b688",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bilstm",
+      "experiment": "archive/2026-11-25/notebook/project/experiment-bundles/bilstm",
+      "metric_contract": "encoder-geometry-v1"
+    },
+    {
+      "path": "archive/2026-11-25/notebook/project/outputs/notebook/bert-geometry-extended",
+      "manifest_sha256": "cf39001e490b935b04abbdade95b6c643132559462aea5026c12e26b7e4a7e9f",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bert",
+      "experiment": "archive/2026-11-25/notebook/project/experiment-bundles/bert",
+      "metric_contract": "encoder-geometry-v1"
+    },
+    {
+      "path": "archive/2026-11-25/notebook/project/outputs/notebook/bilstm-geometry-polyphony",
+      "manifest_sha256": "9aa356446db629e0cb38a45c6a159ede2058e5706bb2c679f4b2946ffdbecf6f",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bilstm",
+      "experiment": "archive/2026-11-25/notebook/project/experiment-bundles/bilstm",
+      "metric_contract": "encoder-geometry-v1"
+    },
+    {
+      "path": "archive/2026-11-25/notebook/project/outputs/notebook/bert-geometry-polyphony",
+      "manifest_sha256": "c6daebf9340ab80e57d167c4830b98d290ad7432cf875911ac179f8898ec46ee",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bert",
+      "experiment": "archive/2026-11-25/notebook/project/experiment-bundles/bert",
+      "metric_contract": "encoder-geometry-v1"
+    },
+    {
+      "path": "archive/2026-11-25/notebook/project/outputs/notebook/bert-geometry-sa-10",
+      "manifest_sha256": "7621bf5273e1d9f4141b8ef7d89fc543f9cc5b80f875ddfca6a52c1da67322e8",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bert",
+      "experiment": "archive/2026-11-25/notebook/project/experiment-bundles/bert",
+      "metric_contract": "encoder-geometry-v1"
+    },
+    {
+      "path": "deliverables/notebook-generation-20261202/reports/bilstm-extra-geometry",
+      "manifest_sha256": "9bdc2730fdead1bf5223801eb2d43a07d1aa04f6ba1b653fd2c2bf9049ba3882",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bilstm",
+      "experiment": "archive/2026-11-25/notebook/project/experiment-bundles/bilstm",
+      "metric_contract": "encoder-geometry-v1"
+    },
+    {
+      "path": "deliverables/notebook-generation-20261202/reports/bert-extra-geometry",
+      "manifest_sha256": "b0a52e01864b808d8c63cadc2bb5dc025b40fe100ab3e0d19b0b44d531bf4cf9",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bert",
+      "experiment": "archive/2026-11-25/notebook/project/experiment-bundles/bert",
+      "metric_contract": "encoder-geometry-v1"
+    }
+  ],
+  "references": [
+    {
+      "path": "archive/2026-11-25/notebook/project/outputs/notebook/bilstm-reference-geometry",
+      "manifest_sha256": "5725726fb5de8180f84f2e33df98ec152618b29f840d58a96d0c537dd792f222",
+      "evaluation": "archive/2026-11-25/notebook/project/evaluation-bundles/bilstm"
+    }
+  ],
+  "contrasts": [
+    ["char_bilstm", "syllable-acoustic-lambda-1", "syllable-acoustic-lambda-10"],
+    ["bert", "syllable", "syllable-acoustic-lambda-1"],
+    ["bert", "components-acoustic-lambda-1", "components-acoustic-lambda-3"]
+  ]
+}

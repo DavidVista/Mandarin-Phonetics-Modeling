@@ -1,14 +1,14 @@
 # Figure rendering configuration, version 1
 
 Render from saved artifacts using `phonetics render-figures --config <file>`.
-Start from `configs/figures.example.toml` and supply explicit source paths.
+Start from `configs/visualization/figures.example.toml` and supply explicit source paths.
 Pipeline publication uses the same atomic renderers through
 `phonetics.visualization.pipeline`.
 
 ```powershell
-phonetics render-figures --config configs/figures.toml
-phonetics render-figures --config configs/figures.toml --only bilstm-homophony,bilstm-objectives --output-root ../deliverables/slides --font-scale 1.2 --panel-width-mm 150
-phonetics render-figures --config configs/figures.toml --set-style font.legend_pt=10 --set-style layout.left_mm=20 --overwrite
+phonetics render-figures --config configs/visualization/figures.toml
+phonetics render-figures --config configs/visualization/figures.toml --only bilstm-homophony,bilstm-objectives --output-root ../deliverables/slides --font-scale 1.2 --panel-width-mm 150
+phonetics render-figures --config configs/visualization/figures.toml --set-style font.legend_pt=10 --set-style layout.left_mm=20 --overwrite
 ```
 
 `--input-root`, `--output-root`, `--font-scale`, `--panel-width-mm`, and

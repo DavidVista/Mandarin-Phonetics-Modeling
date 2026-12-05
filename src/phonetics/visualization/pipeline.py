@@ -84,7 +84,7 @@ def render_report_figures(root, kind, mode, *, comparison_models=None, fixed_sys
         ]
     elif kind == "reference-geometry":
         requests = [
-            {"id": "distances", "kind": "distance-map", "models": "all"},
+            {"id": "distances", "kind": "distance-map", "models": [s for s in config["systems"] if s != "Component mismatch count"]},
             {"id": "agreement-radar", "kind": "agreement-radar", "models": config["systems"][1:]},
         ]
     elif kind == "geometry":
@@ -103,7 +103,7 @@ def render_report_figures(root, kind, mode, *, comparison_models=None, fixed_sys
         requests.extend(radar_requests(mode, comparisons, control=controls[0] if controls else None))
     else:
         raise ValueError(f"Unsupported pipeline figure source: {kind}")
-    result = _render(AtomicRenderer(load_protocol(), root, notices=notices), requests, source, slug(mode))
+    result = _render(AtomicRenderer(load_protocol(style_overrides=config.get('style_overrides')), root, notices=notices), requests, source, slug(mode))
     page = root / ("encoder_geometry.html" if kind == "geometry" else "reference_geometry.html")
     add_figure_links(page, result.paths)
     return result

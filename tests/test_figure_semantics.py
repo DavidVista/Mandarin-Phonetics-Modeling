@@ -71,7 +71,7 @@ class FigureSemanticsTests(unittest.TestCase):
                          [['syllable', 'syllable-acoustic-lambda-1'], ['components', 'components-acoustic-lambda-1']])
         project = Path(__file__).parents[1]
         for name in ('figures.toml', 'figures.example.toml'):
-            config = load_render_config(project / 'configs' / name)
+            config = load_render_config(project / 'configs' / 'visualization' / name)
             selected = [request for request in config['figures'] if request['source'] in ('bilstm-geometry', 'encoder-geometry') and request['kind'] == 'agreement-radar']
             self.assertEqual([request['models'] for request in selected], [request['models'] for request in requests])
 

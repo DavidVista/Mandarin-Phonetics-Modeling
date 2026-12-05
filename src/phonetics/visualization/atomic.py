@@ -27,6 +27,7 @@ SUBGROUPS = {"training-objective": "objectives", "training-validation": "validat
              "neighborhood-map": "neighborhood-maps", "properties": "properties", "agreement-forest": "agreement",
              "agreement-radar": "agreement", "mask-coefficients": "mask-profiles", "distribution": "distributions",
              "overlap-ecdf": "overlap", "component-contributions": "contributions"}
+FOREST_BASELINES = ('Component mismatch count', 'Acoustic targets', 'Wav2vec2 base', 'Wav2vec2 zh-cn')
 
 
 def slug(value):
@@ -242,7 +243,8 @@ class AtomicRenderer:
                     or any(set(row.tolist()) != set(range(count)) for row in neighborhood)):
                 raise ValueError("Invalid neighborhood ordering")
         distances = arrays["distances"]
-        cosine = [matrix for system, matrix in zip(systems, distances) if system != "DIMSIM"]
+        cosine = [matrix for system, matrix in zip(systems, distances)
+                  if system not in {"DIMSIM", "Component mismatch count"}]
         cosine_max = max((float(np.nanmax(matrix)) for matrix in cosine), default=1.) or 1.
         cmap = LinearSegmentedColormap.from_list("distance", DISTANCE_COLORS).with_extremes(bad="#bfbfbf")
         for model in self._models(request, systems):
@@ -303,38 +305,74 @@ class AtomicRenderer:
             return
         for metric in metrics:
             stem = f"{request['id']}-{slug(metric)}"
-            selected = [model for model in models if (model, metric) in lookup]
-            result.omitted_series += len(models) - len(selected)
+            eligible = [model for model in models if kind != 'agreement-forest' or model != 'DIMSIM']
+            selected = [model for model in eligible if (model, metric) in lookup]
+            result.omitted_series += len(eligible) - len(selected)
             if not selected:
                 result.skipped += 1
                 continue
+            if kind == 'agreement-forest':
+                selected = ([m for m in selected if m not in FOREST_BASELINES]
+                            + [m for m in FOREST_BASELINES if m in selected])
             labels = [_encoding(model, self.protocol)[0] for model in selected]
             row_height = self.protocol.style["font"]["tick_pt"] * 25.4 / 72 * 2.2
             fig, ax, _ = atomic_layout(self.protocol, row_labels=labels, minimum_height_mm=len(selected) * row_height)
             percent = metric != "spearman"
             scale = 100 if percent else 1
+            learned = [m for m in selected if m not in FOREST_BASELINES]
+            baselines = [m for m in selected if m in FOREST_BASELINES]
+            panels = [(ax, selected)]
+            if kind == 'agreement-forest' and learned and baselines:
+                box = ax.get_position().frozen()
+                gap = 3. / (fig.get_figheight() * 25.4)
+                usable = box.height - gap
+                bottom_height = usable * len(baselines) / len(selected)
+                ax.set_position([box.x0, box.y0+bottom_height+gap, box.width, usable-bottom_height])
+                baseline_ax = fig.add_axes([box.x0, box.y0, box.width, bottom_height], sharex=ax)
+                style = self.protocol.style['axes']
+                baseline_ax.tick_params(direction='in', length=style['major_length_pt'],
+                    width=style['major_width_pt'], pad=style['major_pad_pt'])
+                baseline_ax.minorticks_off()
+                baseline_ax.grid(False)
+                ax.tick_params(axis='x', bottom=False, labelbottom=False)
+                panels = [(ax, learned), (baseline_ax, baselines)]
+                # Marks indicate the categorical Y-axis separation; X is shared.
+                for axis, y in ((ax, 0), (baseline_ax, 1)):
+                    position = axis.get_position()
+                    dx = .65 / (fig.get_figwidth()*25.4*position.width)
+                    dy = .65 / (fig.get_figheight()*25.4*position.height)
+                    for x in (0, 1):
+                        axis.plot([x-dx, x+dx], [y-dy, y+dy], transform=axis.transAxes,
+                            color=self.protocol.style['color']['foreground'], clip_on=False,
+                            linewidth=self.protocol.style['line']['axes_pt'])
             bounds = []
-            for i, model in enumerate(selected):
-                row = lookup[model, metric]
-                sd = row["sd"]
-                mean = row["mean"] * scale
-                error = None if sd is None else sd * scale
-                ax.errorbar(mean, i, xerr=error, fmt=_encoding(model, self.protocol)[3], mfc="white",
-                            color=_encoding(model, self.protocol)[1], capsize=self.protocol.style["line"]["caps_pt"],
-                            elinewidth=self.protocol.style["line"]["interval_pt"])
-                bounds.extend([mean - (error or 0), mean + (error or 0)])
+            for axis, members in panels:
+                for i, model in enumerate(members):
+                    row = lookup[model, metric]
+                    sd = row["sd"]
+                    mean = row["mean"] * scale
+                    error = None if sd is None else sd * scale
+                    axis.errorbar(mean, i, xerr=error, fmt=_encoding(model, self.protocol)[3], mfc="white",
+                                color=_encoding(model, self.protocol)[1], capsize=self.protocol.style["line"]["caps_pt"],
+                                elinewidth=self.protocol.style["line"]["interval_pt"])
+                    bounds.extend([mean - (error or 0), mean + (error or 0)])
+                axis.set(ylim=(len(members)-.5, -.5), yticks=range(len(members)),
+                         yticklabels=[_encoding(m, self.protocol)[0] for m in members])
+                if percent:
+                    axis.xaxis.set_major_formatter(PercentFormatter(100, decimals=0))
             low, high = min(bounds), max(bounds)
             pad = max((high - low) * .12, 1. if percent else .01)
-            ax.set(xlim=(low - pad, high + pad), ylim=(len(selected) - .5, -.5),
-                   yticks=range(len(selected)), yticklabels=labels,
-                   xlabel="Win rate" if kind == "properties" else ("Agreement" if percent else "Spearman ρ"))
+            ax.set_xlim(low - pad, high + pad)
+            panels[-1][0].set_xlabel("Win rate" if kind == "properties" else ("Agreement" if percent else "Spearman ρ"))
             if metric == "homophony":
                 ax.set_xlim(45, 100)
                 ax.xaxis.set_major_locator(MultipleLocator(10))
             if percent:
                 ax.xaxis.set_major_formatter(PercentFormatter(100, decimals=0))
             self._save(fig, ax, request, source, mode, stem, "representation_properties" if kind == "properties" else "encoder_agreement_forest", result,
-                       dict(metric=metric, values=[lookup[model, metric] for model in selected], model_order=selected, interval="sample SD; not CI"))
+                       dict(metric=metric, values=[lookup[model, metric] for model in selected], model_order=selected,
+                            panel_models=[members for _, members in panels],
+                            baseline_gap_mm=3 if len(panels)>1 else 0, interval="sample SD; not CI"))
 
     def _radar(self, request, source, mode, result, models, lookup):
         labels = [_encoding(model, self.protocol)[0] for model in models]

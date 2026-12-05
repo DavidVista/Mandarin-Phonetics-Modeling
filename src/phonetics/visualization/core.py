@@ -12,6 +12,8 @@ COMPONENT_FILLS = {"initial": DISTANCE_COLORS[1], "final": "#F8B89E", "tone": "#
 class VisualizationError(ValueError): """An actionable protocol violation."""
 STYLE_KEYS={"content":{"titles","panel_letters","annotations","tables","axis_labels"},"schema":{"version"},"font":{"family","axis_label_pt","tick_pt","legend_pt","panel_heading_pt","panel_letter_pt","annotation_pt","normal_weight","panel_letter_weight"},"color":{"background","foreground","secondary","tertiary","quaternary"},"line":{"data_pt","axes_pt","reference_pt","interval_pt","caps_pt"},"marker":{"size_pt","edge_pt","face","markevery_target"},"layout":{"panel_width_mm","colorbar_width_mm","colorbar_gap_mm","single_width_mm","multi_width_mm","panel_aspect","left_mm","right_mm","bottom_mm","top_mm","hgap_mm","vgap_mm","legend_row_mm","legend_gap_mm","default_columns"},"axes":{"grid","minor_ticks","tick_direction","major_length_pt","major_width_pt","major_pad_pt","major_target","panel_label_x_mm","panel_label_y_mm"},"legend":{"max_per_row","handle_length_em","column_spacing_em","location"},"histogram":{"density","fill","bootstrap_bins"},"export":{"formats","dpi","transparent","overwrite"},"backend":{"rcparams"}}
 FIGURE_KEYS={"status","kind","name","xlabel","ylabel","series","order","scale","bin_rule","bins","density","columns","xlim","ylim","edges_start","edges_stop","edges_count","colorbar_label","color_scale_group","colormap"};SEMANTIC_KEYS={"label","color","linestyle","marker"};ALLOWED_RCPARAMS={"pdf.fonttype","ps.fonttype","svg.fonttype"}
+STYLE_KEYS['decoration']={'grid','grid_color','grid_alpha','grid_width_pt','panel_background','panel_alpha',
+ 'legend_background','legend_alpha','legend_edge','legend_edge_pt','legend_shadow_alpha','legend_shadow_offset_pt'}
 def _read(p):raw=Path(p).read_bytes();return tomllib.loads(raw.decode()),raw
 def _unknown(d,a,w):
  e=set(d)-a
@@ -25,7 +27,7 @@ def resolve_style(base, overrides):
  if not isinstance(overrides,dict):raise VisualizationError("style overrides must be a mapping")
  _unknown(overrides,{"font_scale","panel_width_mm","panel_aspect","font","line","marker","layout","legend","axes","content"},"style overrides")
  allowed={
-  "font":{"axis_label_pt","tick_pt","legend_pt","annotation_pt"},
+  "font":{"axis_label_pt","tick_pt","legend_pt","annotation_pt","panel_heading_pt","panel_letter_pt","panel_letter_weight"},
   "line":set(base["line"]),
   "marker":{"size_pt","edge_pt"},
   "layout":{"left_mm","right_mm","bottom_mm","top_mm","legend_row_mm","legend_gap_mm","colorbar_width_mm","colorbar_gap_mm"},
@@ -40,6 +42,8 @@ def resolve_style(base, overrides):
   for key,value in values.items():
    if section=="content":
     if not isinstance(value,bool):raise VisualizationError(f"style.content.{key} must be boolean")
+   elif section=='font' and key=='panel_letter_weight':
+    if value!='bold':raise VisualizationError('Panel letters require bold weight')
    else:
     _positive(value,f"style.{section}.{key}")
     if key in {"max_per_row","major_target"} and not isinstance(value,int):raise VisualizationError(f"{key} must be an integer")
@@ -69,6 +73,7 @@ def apply_content(fig,p):
 
 def fit_atomic_content(fig,p):
  """Grow canvas margins from rendered decorations, preserving panel size."""
+ apply_decoration(fig,p)
  apply_content(fig,p)
  padding=2*fig.dpi/72
  for _ in range(3):
@@ -87,6 +92,30 @@ def fit_atomic_content(fig,p):
   for ax,box in zip(fig.axes,positions):
    ax.set_position([(box.x0+left)/new_width,(box.y0+bottom)/new_height,box.width/new_width,box.height/new_height])
  # The ordinary export clipping check remains the final authority.
+
+def apply_decoration(fig,p):
+ """Composite decorative alpha onto solid backgrounds for vector EPS parity."""
+ from matplotlib.colors import to_rgb
+ import matplotlib.patheffects as effects
+ d=p.style['decoration'];background=p.style['color']['background']
+ def blend(color,base,alpha):
+  return tuple(alpha*np.asarray(to_rgb(color))+(1-alpha)*np.asarray(to_rgb(base)))
+ panel=blend(d['panel_background'],background,d['panel_alpha'])
+ for ax in fig.axes:
+  if ax.get_label()=='<colorbar>':continue
+  ax.set_facecolor(panel);ax.set_axisbelow(True)
+  if d['grid'] and ax.has_data():
+   ax.grid(True,which='major',color=blend(d['grid_color'],panel,d['grid_alpha']),alpha=1.,linewidth=d['grid_width_pt'])
+ legends=list(fig.legends)+[ax.get_legend() for ax in fig.axes if ax.get_legend() is not None]
+ for legend in legends:
+  legend.set_frame_on(True);frame=legend.get_frame()
+  base=panel if legend.axes is not None else background
+  face=blend(d['legend_background'],base,d['legend_alpha'])
+  frame.set_facecolor(face);frame.set_edgecolor(blend(d['legend_edge'],base,d['legend_alpha']));frame.set_alpha(1.)
+  frame.set_linewidth(d['legend_edge_pt']);frame.set_boxstyle('round,pad=0.25,rounding_size=0.15')
+  shadow=blend(tuple(.9*np.asarray(face)),base,d['legend_shadow_alpha'])
+  offset=d['legend_shadow_offset_pt']
+  frame.set_path_effects([effects.SimplePatchShadow(offset=(offset,-offset),shadow_rgbFace=shadow,alpha=1.),effects.Normal()])
 
 def atomic_layout(p,*,projection="rectilinear",legend_rows=0,colorbar=False,row_labels=(),polar_labels=(),rotated_labels=(),minimum_height_mm=None):
  """Create one panel in physical units, with optional legend/colorbar space."""
@@ -152,6 +181,13 @@ def load_protocol(style_path=STYLE_PATH,registry_path=REGISTRY_PATH,*,style_over
  if a["grid"] is not False or a["minor_ticks"] is not False or a["tick_direction"]!="in":raise VisualizationError("Axes require grid/minor false and inward ticks")
  for k in ("major_length_pt","major_width_pt","major_pad_pt","major_target"):_positive(a[k],f"axes.{k}")
  if s["export"]["formats"]!=["png","eps"] or s["export"]["dpi"]!=300 or s["export"]["transparent"] is not False:raise VisualizationError("Export requires opaque PNG300 then EPS")
+ d=s['decoration']
+ if not isinstance(d['grid'],bool):raise VisualizationError('decoration.grid must be boolean')
+ for key,value in d.items():
+  if key.endswith('_alpha'):
+   if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or not 0<=value<=1:raise VisualizationError(f'decoration.{key} must be between 0 and 1')
+  elif key.endswith('_pt'):_positive(value,f'decoration.{key}')
+  elif key!='grid' and (not isinstance(value,str) or re.fullmatch(r'#[0-9a-fA-F]{6}',value) is None):raise VisualizationError(f'Invalid decoration color: {key}')
  _unknown(s["backend"]["rcparams"],ALLOWED_RCPARAMS,"style.backend.rcparams");_unknown(r,{"schema","figures","semantics"},"registry root")
  if r.get("schema",{}).get("version")!=1 or not isinstance(r.get("figures"),dict) or not isinstance(r.get("semantics"),dict):raise VisualizationError("Invalid registry schema")
  for sid,sem in r["semantics"].items():
@@ -252,6 +288,7 @@ def export_figure(fig,output_dir,stem,figure_id,p,*,scientific_provenance,overwr
  if not out.is_dir():raise VisualizationError("Export target is not a directory")
  paths=[out/f"{stem}.{x}" for x in p.style["export"]["formats"]];mp=out/f"{stem}.metadata.json";allow=p.style["export"]["overwrite"] if overwrite is None else overwrite
  if not allow and any(x.exists() for x in paths+[mp]):raise FileExistsError("Refusing to overwrite export or metadata")
+ apply_decoration(fig,p)
  from matplotlib.colors import to_rgba_array
  for a in fig.findobj():
   if hasattr(a,"get_visible") and not a.get_visible():continue

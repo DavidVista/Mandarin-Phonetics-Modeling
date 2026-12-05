@@ -1,8 +1,8 @@
 # Independent rendering configuration v1: phonetics render-figures --config <file>.
 # Inputs: archive snapshot 2026-11-25. No training or inference is performed.
 schema_version = 1
-input_root = "../../archive/2026-11-25/notebook/project"
-output_root = "../../deliverables/figures-atomic"
+input_root = "../../../archive/2026-11-25/notebook/project"
+output_root = "../../../deliverables/figures-atomic"
 
 [export]
 formats = ["png", "eps"]
