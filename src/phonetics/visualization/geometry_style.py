@@ -4,7 +4,7 @@ from ..objectives import parse_model_id
 
 def system_color(system):
     from .core import load_protocol
-    key = {'Wav2vec2 base': 'base', 'Wav2vec2 zh-cn': 'zh_cn'}.get(system, system)
+    key = {'Wav2vec2 base': 'base', 'Wav2vec2 zh-cn': 'zh_cn', 'Acoustic targets': 'zh_cn'}.get(system, system)
     semantics = load_protocol().registry['semantics']
     if key in semantics:
         return semantics[key]['color']

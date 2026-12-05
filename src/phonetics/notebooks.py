@@ -511,7 +511,7 @@ with tempfile.TemporaryDirectory(prefix="geometry-", dir=RESULTS_ROOT) as folder
 print(report_zip)
 """
     instructions = (
-        "Attach the pinned evaluation, experiment, training and acoustic reference bundles. Update REFERENCES "
+        "Attach the pinned evaluation, experiment and training bundles. Acoustic control uses experiment targets. Update REFERENCES "
         "if needed; the input manifests must match PINS. Attach any existing "
         "hidden-state exports to reuse. To extract missing exports, enable ALLOW_EXTRACTION "
         "after reviewing the device and inputs. Extraction requires Torch 2.11.0. "

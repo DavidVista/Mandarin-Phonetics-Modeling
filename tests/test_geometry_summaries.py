@@ -34,7 +34,7 @@ class SummaryTests(unittest.TestCase):
         trade = next(r for r in rows if r['metric']=='Trade-off')
         self.assertEqual((trade['value'],trade['model_ties'],trade['comparisons']),(.5,1,1))
 
-    def test_acoustic_control_authenticates_source_model_and_supervision_bytes(self):
+    def test_acoustic_control_authenticates_experiment_supervision_bytes(self):
         from phonetics.artifacts import sha256_file,write_json,write_jsonl
         from phonetics.bundles import seal_bundle
         from phonetics.evaluation.acoustic_reference import EXTRACTION
@@ -64,21 +64,25 @@ class SummaryTests(unittest.TestCase):
             root=Path(folder);src=root/'zh-cn';pin=source(src,model)
             exp=root/'experiment';manifest=experiment(exp,src,pin)
             matrix,provenance=acoustic_control_source(exp,manifest,src,pin,['ba1','ma1'])
-            self.assertEqual(provenance['id'],model['id']);self.assertEqual(matrix.dtype,np.float64)
+            self.assertEqual(provenance['acoustic_manifest_sha256'],pin)
+            self.assertEqual(matrix.dtype,np.float64)
+            from phonetics.research.reference_geometry import _cosine_distances
+            expected = _cosine_distances(['ba1','ma1'], dict(zip(['ba1','ma1'],
+                np.array([[1,2],[2,1]],dtype=np.float64))))
+            np.testing.assert_array_equal(matrix, expected)
+            shutil.rmtree(src)
+            standalone, _ = acoustic_control_source(exp,manifest,None,None,['ba1','ma1'])
+            np.testing.assert_array_equal(matrix, standalone)
             for name,settings in [('base',{**model,'id':'facebook/wav2vec2-base'}),
                                   ('wrong-layer',{**model,'layer':-2})]:
                 other=root/name;other_pin=source(other,settings)
                 other_exp=root/(name+'-experiment');other_manifest=experiment(other_exp,other,other_pin)
-                with self.assertRaisesRegex(ValueError,'incompatible acoustic model settings'):
-                    acoustic_control_source(other_exp,other_manifest,other,other_pin,['ba1','ma1'])
-                with self.assertRaisesRegex(ValueError,'supervision provenance'):
-                    acoustic_control_source(exp,manifest,other,other_pin,['ba1','ma1'])
+                other_matrix, _ = acoustic_control_source(other_exp,other_manifest,None,None,['ba1','ma1'])
+                np.testing.assert_array_equal(matrix, other_matrix)
             unproven=root/'unproven';unproven_pin=source(unproven,None)
             unproven_exp=root/'unproven-experiment';unproven_manifest=experiment(unproven_exp,unproven,unproven_pin)
-            with self.assertRaisesRegex(ValueError,'no authenticated model/extraction provenance'):
-                acoustic_control_source(unproven_exp,unproven_manifest,unproven,unproven_pin,['ba1','ma1'])
-            with self.assertRaisesRegex(ValueError,'pinned zh-cn acoustic source'):
-                acoustic_control_source(exp,manifest,None,None,['ba1','ma1'])
+            unproven_matrix, _ = acoustic_control_source(unproven_exp,unproven_manifest,None,None,['ba1','ma1'])
+            np.testing.assert_array_equal(matrix, unproven_matrix)
             np.save(exp/'targets.npy',np.array([[1,3],[2,1]],dtype=np.float32))
             manifest['artifacts']['targets.npy']=sha256_file(exp/'targets.npy')
             with self.assertRaisesRegex(ValueError,'supervision bytes'):

@@ -134,6 +134,13 @@ inventory behavior.
 
 ## Syllable geometry evaluation bundle
 
+Encoder geometry reads its fixed `Acoustic targets` control from the pinned
+experiment's `targets.npy` and `labels.json`. Their hashes must match the
+embedded prepared manifest. The report retains the original acoustic manifest
+hash as provenance without inferring a model name or extraction settings.
+No separate acoustic reference dataset is required for encoder geometry;
+the standalone reference-geometry workflow retains its acoustic inputs.
+
 After preparing the experiment, add an `evaluation` section with `id`,
 `experiment_root`, `experiment_manifest_sha256`, `output_root`,
 `excluded_pinyin` and `exclusion_source` (the audit run ID and manifest SHA256).

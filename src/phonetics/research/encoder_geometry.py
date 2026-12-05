@@ -212,7 +212,7 @@ def run_encoder_geometry(*, evaluation_root, experiment_root, pins, exports, che
     if explicitly_configured:
         report_identity["contrasts"] = [list(pair) for pair in contrasts]
     target = Path(output).resolve()
-    for path in (evaluation_root, experiment_root, acoustic_reference_root, *exports.values()):
+    for path in (evaluation_root, experiment_root, *exports.values()):
         root = Path(path).resolve()
         if target.is_relative_to(root) or root.is_relative_to(target):
             raise ValueError("encoder report output must be separate from inputs")

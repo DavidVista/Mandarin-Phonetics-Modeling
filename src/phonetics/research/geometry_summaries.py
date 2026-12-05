@@ -2,38 +2,48 @@
 import numpy as np
 
 AXES = ('Controlled match', 'Trade-off', 'Same mask: 000', 'Same mask: Others')
-CONTROL = 'Wav2vec2 zh-cn'
+CONTROL = 'Acoustic targets'
 
 
 def acoustic_control_source(experiment_root, experiment, source_root, source_pin, labels):
-    """Authenticate the supervision source before assigning an acoustic model label."""
+    """Read authenticated supervision bytes from the pinned experiment bundle.
+
+    Legacy source arguments are ignored; the experiment is the sole authority.
+    """
+    import io
     import json
-    from pathlib import Path
     from ..bundles import content_hash
     from ..evaluation.encoder_extraction import pinned_bytes
-    from .reference_geometry import _load_acoustic_reference, _cosine_distances, _MODELS
-    if source_root is None or source_pin is None:
-        raise ValueError('acoustic control requires a pinned zh-cn acoustic source bundle')
+    from .reference_geometry import _cosine_distances
     prepared = json.loads(pinned_bytes(experiment_root, 'prepared_manifest.json',
                                      experiment['identity']['prepared_manifest_sha256']))
     if (prepared.get('bundle_type') != 'character_prepared'
             or content_hash(prepared.get('identity')) != prepared.get('identity_sha256')
-            or prepared['identity'].get('acoustic_manifest_sha256') != source_pin):
+            or not isinstance(prepared['identity'].get('acoustic_manifest_sha256'), str)
+            or len(prepared['identity']['acoustic_manifest_sha256']) != 64
+            or any(c not in '0123456789abcdef' for c in prepared['identity']['acoustic_manifest_sha256'])):
         raise ValueError('acoustic control source differs from the experiment supervision provenance')
-    manifest = json.loads(pinned_bytes(source_root, 'manifest.json', source_pin))
-    if manifest.get('bundle_type') != 'acoustic_targets':
-        raise ValueError('acoustic control requires an authenticated acoustic_targets bundle')
-    if not isinstance(manifest.get('identity', {}).get('model'), dict):
-        raise ValueError('acoustic control source has no authenticated model/extraction provenance')
+    data = {}
     for name in ('targets.npy', 'labels.json'):
         expected = experiment['artifacts'][name]
-        pinned_bytes(experiment_root, name, expected)
-        if prepared['artifacts'].get(name) != expected or manifest['artifacts'].get(name) != expected:
+        data[name] = pinned_bytes(experiment_root, name, expected)
+        if prepared['artifacts'].get(name) != expected:
             raise ValueError('acoustic control targets differ from the experiment supervision bytes')
-    source = _load_acoustic_reference('acoustic_reference', Path(source_root), source_pin, _MODELS['zh_cn_root'])
-    if set(labels) - source['vectors'].keys():
+    inventory = json.loads(data['labels.json'])
+    vectors = np.load(io.BytesIO(data['targets.npy']), allow_pickle=False).astype(np.float64)
+    if (not isinstance(inventory, list) or not all(isinstance(label, str) for label in inventory)
+            or len(set(inventory)) != len(inventory) or vectors.ndim != 2
+            or vectors.shape[0] != len(inventory) or vectors.shape[1] == 0
+            or not np.isfinite(vectors).all()):
+        raise ValueError('invalid experiment acoustic targets')
+    source = dict(zip(inventory, vectors))
+    if set(labels) - source.keys():
         raise ValueError('acoustic control source is missing report readings')
-    return _cosine_distances(labels, source['vectors']), source['manifest']['model']
+    return _cosine_distances(labels, source), {
+        'source': 'experiment supervision targets',
+        'acoustic_manifest_sha256': prepared['identity']['acoustic_manifest_sha256'],
+        'artifacts': {name: experiment['artifacts'][name] for name in data},
+    }
 
 
 def agreement_records(tables, *, seed=None):

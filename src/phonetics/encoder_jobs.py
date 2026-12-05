@@ -67,10 +67,6 @@ def encoder_inputs(config, state=None):
     }
     if spec.get("representation_sources"):
         refs["pretrained-bert"] = refs["experiment"]
-    acoustic_root = spec.get('acoustic_reference_root', config.get('paths', {}).get('acoustic'))
-    if not acoustic_root:
-        raise ValueError('configure acoustic_reference_root or paths.acoustic for the authenticated control')
-    refs['acoustic_reference'] = str(acoustic_root)
     experiment = load_experiment_manifest(refs["experiment"], evaluation["experiment_manifest_sha256"])
     validate_run_inventory(refs, experiment)
     if managed:
@@ -80,7 +76,6 @@ def encoder_inputs(config, state=None):
                      for model, path in spec["training_runs"].items()})
         if spec.get("representation_sources"):
             pins["pretrained-bert"] = pins["experiment"]
-        pins['acoustic_reference'] = completed_manifest(state, 'prepare-embeddings', refs['acoustic_reference'])
     else:
         pins = {key: sha256_file(Path(path) / "manifest.json") for key, path in refs.items()}
     if pins["experiment"] != evaluation["experiment_manifest_sha256"]:

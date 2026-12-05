@@ -75,7 +75,7 @@ class FinalProfileTests(unittest.TestCase):
             config["encoder_geometry"]["training_runs"] = runs
             config["paths"]["generated"] = str(root / "generated")
             refs, pins = encoder_inputs(config, state)
-            self.assertEqual(pins['acoustic_reference'], state['completed']['prepare-embeddings']['manifest_sha256'])
+            self.assertNotIn('acoustic_reference', pins)
             self.assertEqual(refs["pretrained-bert"], refs["experiment"])
             self.assertEqual(pins["pretrained-bert"], state["completed"]["prepare-experiment"]["manifest_sha256"])
             self.assertNotIn("train:pretrained-bert", state["completed"])
