@@ -613,6 +613,8 @@ def build(config_path, output):
     from ..visualization.geometry_unification import publish
     config_path = Path(config_path).resolve()
     config = read_json(config_path)
+    from ..visualization.labels import validate_figure_layout
+    validate_figure_layout(config.get('figure_layout', {}))
     base = (config_path.parent/config['base']).resolve()
     if config.get('schema_version') != 1 or not config.get('inputs'):
         raise ValueError('An explicit nonempty input list is required')

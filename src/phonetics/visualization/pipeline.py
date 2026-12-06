@@ -7,7 +7,7 @@ from pathlib import Path
 from .atomic import AtomicRenderer, RenderResult, slug
 from .core import load_protocol
 from .inputs import ArtifactReader, InputWarnings, ReportSource, load_source
-from .labels import radar_requests
+from .labels import radar_requests, validate_figure_layout, ordered_property_models, configured_radars
 
 
 def add_figure_links(page, paths):
@@ -74,6 +74,8 @@ def render_report_figures(root, kind, mode, *, comparison_models=None, fixed_sys
     if config is None:
         return RenderResult(skipped=1)
     config = dict(config)
+    figure_layout = config.get('figure_layout', {})
+    validate_figure_layout(figure_layout)
     config["deterministic_sources"] = list(dict.fromkeys([*config.get("deterministic_sources", []), *fixed_systems]))
     source = ReportSource(kind, kind, reader, config, publishing=True, provenance=provenance or {})
     if kind == "distribution":
@@ -93,14 +95,18 @@ def render_report_figures(root, kind, mode, *, comparison_models=None, fixed_sys
         requests = [
             {"id": "distances", "kind": "distance-map", "models": models},
             {"id": "neighborhood", "kind": "neighborhood-map", "models": "all"},
-            {"id": "properties", "kind": "properties", "models": models, "metrics": ["homophony", "polyphony"]},
+            *[{"id": "properties", "kind": "properties",
+               "models": ordered_property_models(models, figure_layout.get('property_orders', {}).get(metric, [])),
+               "metrics": [metric]} for metric in ('homophony', 'polyphony')],
             {"id": "agreement", "kind": "agreement-forest", "models": comparisons,
              "metrics": ["spearman", "controlled-match", "trade-off", "same-mask", "same-mask-000", "same-mask-others"]},
             {"id": "mask-profile", "kind": "mask-coefficients", "models": models},
             {"id": "reference-mask-profile", "kind": "mask-coefficients", "models": ["DIMSIM"]},
         ]
         controls = [model for model in comparisons if model not in models]
-        requests.extend(radar_requests(mode, comparisons, control=controls[0] if controls else None))
+        architecture = 'char_bilstm' if mode.lower() in ('bilstm', 'char_bilstm', 'char-bilstm') else mode.lower()
+        requests.extend(configured_radars(radar_requests(mode, comparisons, control=controls[0] if controls else None),
+                                         architecture, figure_layout))
     else:
         raise ValueError(f"Unsupported pipeline figure source: {kind}")
     result = _render(AtomicRenderer(load_protocol(style_overrides=config.get('style_overrides')), root, notices=notices), requests, source, slug(mode))

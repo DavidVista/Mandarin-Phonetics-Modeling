@@ -54,6 +54,23 @@ BiLSTM comparison groups retain their established structure and additional
 modes receive extra panels. Larger BERT groups are split into at most four
 series per radar.
 
+`figure_layout.property_orders` specifies independent `homophony` and
+`polyphony` display orders. Entries are exact model IDs or objects such as
+`{"family": "syllable-acoustic", "lambda_order": "ascending"}`. Supported
+families are `syllable-acoustic` and `components-acoustic`; lambda order can be
+`ascending` or `descending` and uses numeric values. Missing modes are skipped;
+unlisted modes, including pretrained BERT, are appended in their existing
+order so a configuration never silently removes a scientific result.
+
+`figure_layout.radar_models` maps architecture names (`bert`, `char_bilstm`)
+and radar figure IDs to explicit lists of internal system IDs. For example,
+`bert.agreement-radar-1` selects `Acoustic targets`, `acoustic`, `syllable`,
+and `components`. `Acoustic targets` is displayed as Wav2vec2-zh-cn; the
+`acoustic` objective remains a separate trained model. Unspecified radar
+groups retain their default composition. These options affect rendering only;
+distance axes, seedwise estimates and aggregation are unchanged. Layout choices
+are copied to each encoder panel configuration and preserved in report provenance.
+
 The long `tables/seedwise.csv` records architecture, system, objective, lambda,
 seed, checkpoint, protocol, support and source manifest provenance. Identical
 records merge their provenance only after value/support/checkpoint comparison.

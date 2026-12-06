@@ -63,6 +63,7 @@ def publish(root, records, summary, paired, paired_summary, products, missing, i
         seeds = sorted({r['seed'] for r in selected})
         config = dict(models=models, systems=systems, seeds=seeds, seeds_by_system=seeds_by_system,
                       style_overrides=identity['config'].get('style_overrides', {}),
+                      figure_layout=identity['config'].get('figure_layout', {}),
                       deterministic_sources=sorted(FIXED), tolerance=matching[0]['identity']['tolerance'])
         write_json(destination/'config.json', config)
         write_json(destination/'data/inventory.json', inventory)

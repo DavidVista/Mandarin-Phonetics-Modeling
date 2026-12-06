@@ -2,6 +2,29 @@
   "schema_version": 1,
   "base": "../../..",
   "recover_human": true,
+  "figure_layout": {
+    "property_orders": {
+      "homophony": [
+        "syllable",
+        {"family": "syllable-acoustic", "lambda_order": "ascending"},
+        "components",
+        {"family": "components-acoustic", "lambda_order": "ascending"},
+        "acoustic"
+      ],
+      "polyphony": [
+        "syllable",
+        {"family": "syllable-acoustic", "lambda_order": "descending"},
+        "acoustic",
+        {"family": "components-acoustic", "lambda_order": "descending"},
+        "components"
+      ]
+    },
+    "radar_models": {
+      "bert": {
+        "agreement-radar-1": ["Acoustic targets", "acoustic", "syllable", "components"]
+      }
+    }
+  },
   "style_overrides": {
     "font": {
       "axis_label_pt": 12,
