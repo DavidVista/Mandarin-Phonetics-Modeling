@@ -154,6 +154,11 @@ See [configuration and workflow examples](docs/pipeline.md) for report and visua
 
 ## Artifacts and reproducibility
 
+New reports and rendered figures use `outputs/`. The entry points and directory
+conventions are listed in [report directories](docs/report-directories.md).
+Historical `archive/` and `deliverables/` paths can remain explicit inputs;
+they are not required destinations for new reports.
+
 Data bundles record their configuration, input identities and artifact hashes. Experiment bundles bind the shared test set, per-seed training and validation splits, character vocabularies and acoustic targets. Training manifests bind the experiment, objective, seeds, source code, runtime, logs and checkpoints. Report outputs retain their input pins and scientific provenance.
 
 Storage locations and output identifiers are selected through the configuration. Published bundles and runs are immutable; new scientific inputs or parameters receive new output identifiers. Generated data and execution outputs are stored separately from versioned source code.

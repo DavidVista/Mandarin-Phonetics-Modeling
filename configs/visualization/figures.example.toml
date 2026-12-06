@@ -2,7 +2,7 @@
 # Paths are illustrative and are not tied to an archived run.
 schema_version = 1
 input_root = "../../generated"
-output_root = "../../generated/rendered"
+output_root = "../../outputs/rendered-figures"
 
 [export]
 formats = ["png", "eps"]

@@ -1,0 +1,79 @@
+# All training runs selected by configs/final-report/geometry-unification.json.
+# Rendering reads saved histories and summaries; no training or inference.
+schema_version = 1
+input_root = "../../.."
+output_root = "../../outputs/training-figures"
+
+[export]
+formats = ["png", "eps"]
+dpi = 300
+overwrite = false
+
+[style]
+panel_width_mm = 120.0
+panel_aspect = 1.3333333333333333
+
+[style.font]
+axis_label_pt = 12.0
+tick_pt = 11.0
+legend_pt = 11.0
+panel_heading_pt = 13.0
+panel_letter_pt = 13.0
+panel_letter_weight = "bold"
+
+[style.content]
+axis_labels = true
+
+[[sources]]
+id = "bilstm-training"
+mode = "bilstm"
+kind = "training"
+[sources.runs]
+syllable = "archive/2026-11-25/notebook/project/runs/notebook/bilstm/syllable/run-1"
+components = "archive/2026-11-25/notebook/project/runs/notebook/bilstm/components/run-1"
+acoustic = "archive/2026-11-25/notebook/project/runs/notebook/bilstm/acoustic/run-1"
+components-acoustic-lambda-1 = "archive/2026-11-25/notebook/project/runs/notebook/bilstm/components-acoustic-lambda-1/run-1"
+components-acoustic-lambda-3 = "archive/2026-11-25/notebook/project/runs/notebook/bilstm/components-acoustic-lambda-3/run-1"
+components-acoustic-lambda-10 = "archive/2026-11-25/notebook/project/runs/notebook/bilstm/components-acoustic-lambda-10/run-1"
+syllable-acoustic-lambda-1 = "archive/2026-11-25/notebook/project/runs/notebook/bilstm/syllable-acoustic-lambda-1/run-1"
+syllable-acoustic-lambda-10 = "deliverables/notebook-generation-20261202/runs/bilstm/bilstm/syllable-acoustic-lambda-10/archive-extra-20261202"
+
+[[sources]]
+id = "bert-training"
+mode = "bert"
+kind = "training"
+[sources.runs]
+syllable = "deliverables/notebook-generation-20261202/runs/bert/bert/syllable/archive-extra-20261202"
+components = "archive/2026-11-25/notebook/project/runs/notebook/bert/components/run-1"
+acoustic = "deliverables/notebook-generation-20261202/runs/bert/bert/acoustic/archive-extra-20261202"
+components-acoustic-lambda-1 = "archive/2026-11-25/notebook/project/runs/notebook/bert/components-acoustic-lambda-1/run-1"
+components-acoustic-lambda-3 = "deliverables/notebook-generation-20261202/runs/bert/bert/components-acoustic-lambda-3/archive-extra-20261202"
+syllable-acoustic-lambda-1 = "archive/2026-11-25/notebook/project/runs/notebook/bert/syllable-acoustic-lambda-1/run-1"
+
+[[figures]]
+id = "bilstm-objectives"
+source = "bilstm-training"
+kind = "training-objective"
+models = "all"
+splits = ["train", "validation"]
+
+[[figures]]
+id = "bert-objectives"
+source = "bert-training"
+kind = "training-objective"
+models = "all"
+splits = ["train", "validation"]
+
+[[figures]]
+id = "bilstm-validation"
+source = "bilstm-training"
+kind = "training-validation"
+models = "all"
+metrics = ["syllable_accuracy", "joint_ift_accuracy", "component_ce", "cosine", "initials_accuracy", "finals_accuracy", "tones_accuracy", "invalid_if_rate"]
+
+[[figures]]
+id = "bert-validation"
+source = "bert-training"
+kind = "training-validation"
+models = "all"
+metrics = ["syllable_accuracy", "joint_ift_accuracy", "component_ce", "cosine", "initials_accuracy", "finals_accuracy", "tones_accuracy", "invalid_if_rate"]

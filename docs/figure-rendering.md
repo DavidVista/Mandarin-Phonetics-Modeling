@@ -7,9 +7,15 @@ Pipeline publication uses the same atomic renderers through
 
 ```powershell
 phonetics render-figures --config configs/visualization/figures.toml
-phonetics render-figures --config configs/visualization/figures.toml --only bilstm-homophony,bilstm-objectives --output-root ../deliverables/slides --font-scale 1.2 --panel-width-mm 150
+phonetics render-figures --config configs/visualization/figures.toml --only bilstm-homophony,bilstm-objectives --output-root outputs/slide-figures --font-scale 1.2 --panel-width-mm 150
 phonetics render-figures --config configs/visualization/figures.toml --set-style font.legend_pt=10 --set-style layout.left_mm=20 --overwrite
 ```
+
+Commands above run from `project/`. New generated products belong under
+`project/outputs/`; the archive-oriented configuration defaults to
+`outputs/rendered-figures`. Configuration paths resolve relative to the TOML
+file; explicit CLI paths resolve relative to the current directory.
+See [report directories](report-directories.md) for the complete layout.
 
 `--input-root`, `--output-root`, `--font-scale`, `--panel-width-mm`, and
 `--panel-aspect` override config settings. Repeat `--set-style section.key=value`

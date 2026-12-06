@@ -143,9 +143,15 @@ targets are available, rather than inferred from unrelated geometry matrices.
 From an environment already providing the project's Python 3.12 dependencies:
 
 ```powershell
-$env:PYTHONPATH = 'D:\projects\Mandarin-Phonetics-Modeling\project\src'
-python -m phonetics.research.geometry_unification --config D:\projects\Mandarin-Phonetics-Modeling\project\configs\final-report\geometry-unification.json --output D:\projects\Mandarin-Phonetics-Modeling\project\outputs\geometry-unified
+$env:PYTHONPATH = (Resolve-Path "src").Path
+python -m phonetics.research.geometry_unification --config configs/final-report/geometry-unification.json --output outputs/geometry-unified
 ```
+
+Run from `project/`. `--output` is explicit; the directory above is the
+recommended location, not a hardcoded runtime path. Historical archived and
+`deliverables/` inputs stay where their provenance locates them. Existing sealed
+destinations are refused; use a new output name for another edition. See
+[report directories](report-directories.md).
 
 The combined pipeline has been executed locally. The resulting sealed report
 passed artifact hash, local link, seed inventory, fixed-source SD and paired

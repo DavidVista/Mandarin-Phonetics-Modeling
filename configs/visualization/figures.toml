@@ -2,7 +2,7 @@
 # Inputs: archive snapshot 2026-11-25. No training or inference is performed.
 schema_version = 1
 input_root = "../../../archive/2026-11-25/notebook/project"
-output_root = "../../../deliverables/figures-atomic"
+output_root = "../../outputs/rendered-figures"
 
 [export]
 formats = ["png", "eps"]
