@@ -33,7 +33,7 @@ def resolve_style(base, overrides):
   "layout":{"left_mm","right_mm","bottom_mm","top_mm","legend_row_mm","legend_gap_mm","colorbar_width_mm","colorbar_gap_mm"},
   "legend":{"max_per_row","handle_length_em","column_spacing_em"},
   "axes":{"major_length_pt","major_width_pt","major_pad_pt","major_target"},
-  "content":{"axis_labels"},
+  "content":{"axis_labels","annotations"},
  }
  for section,keys in allowed.items():
   values=overrides.get(section,{})

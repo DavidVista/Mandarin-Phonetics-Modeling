@@ -15,6 +15,11 @@ def _print_progress(message):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="phonetics")
     commands = parser.add_subparsers(dest="command", required=True)
+    coverage = commands.add_parser('coverage-report', help='Report syllable coverage from a pinned evaluation bundle')
+    coverage.add_argument('--input', required=True, help='Evaluation bundle directory')
+    coverage.add_argument('--manifest-sha256', required=True, help='SHA256 of the input manifest')
+    coverage.add_argument('--output', required=True, help='New report directory; existing destinations are refused')
+    coverage.add_argument('--font-scale', type=float, default=1.0)
     figures = commands.add_parser('render-figures', help='Render atomic PNG/EPS figures from saved artifacts')
     figures.add_argument('--config', required=True, help='Rendering TOML configuration')
     figures.add_argument('--input-root')
@@ -81,7 +86,12 @@ def main(argv=None):
     train.add_argument("--allow-training", action="store_true")
     args = parser.parse_args(argv)
     try:
-        if args.command == 'render-figures':
+        if args.command == 'coverage-report':
+            from .research.coverage import publish_coverage
+            path = publish_coverage(args.input, args.manifest_sha256, args.output,
+                                    font_scale=args.font_scale)
+            print(json.dumps({'path': str(path)}))
+        elif args.command == 'render-figures':
             from .visualization.config import parse_style_settings, render_from_config
             style = parse_style_settings(args.set_style)
             for key in ('font_scale', 'panel_width_mm', 'panel_aspect'):

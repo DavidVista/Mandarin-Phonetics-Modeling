@@ -1,6 +1,38 @@
 [schema]
 version = 1
 
+[figures.coverage_occurrences]
+status = "approved"
+kind = "line"
+name = "Occurrence coverage"
+xlabel = "Minimum occurrences per syllable (log scale)"
+ylabel = "Retained coverage (%)"
+series = ["coverage_syllables", "coverage_occurrences"]
+order = ["coverage_syllables", "coverage_occurrences"]
+scale = "log"
+
+[figures.coverage_characters]
+status = "approved"
+kind = "line"
+name = "Character coverage"
+xlabel = "Minimum distinct characters per syllable (log scale)"
+ylabel = "Retained coverage (%)"
+series = ["coverage_syllables", "coverage_occurrences"]
+order = ["coverage_syllables", "coverage_occurrences"]
+scale = "log"
+
+[semantics.coverage_syllables]
+label = "Syllables"
+color = "#78619C"
+linestyle = "solid"
+marker = "o"
+
+[semantics.coverage_occurrences]
+label = "Occurrences"
+color = "#D47765"
+linestyle = "dashed"
+marker = "s"
+
 [figures.training_curve]
 status = "approved"
 kind = "line"
