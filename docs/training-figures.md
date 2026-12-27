@@ -22,22 +22,6 @@ Run from `project/`. Output: `outputs/training-figures/figures/{bilstm,bert}-tra
 Each curve has PNG, EPS and scientific metadata. Existing outputs require an
 explicit `--overwrite`; no training or inference is executed.
 
-Use these paths with `tools/copy_presentation_figures.py`:
-
-```powershell
-python tools/copy_presentation_figures.py `
-  --report outputs/geometry-unified `
-  --coverage outputs/evaluation-coverage `
-  --bilstm-training outputs/training-figures/figures/bilstm-training `
-  --bert-training outputs/training-figures/figures/bert-training `
-  --dimsim-distribution outputs/rendered-figures/figures/dimsim-distribution `
-  --output presentations/talks/results-2026/figures
-```
-
-The copy step replaces matching images but does not remove obsolete files.
 The historical `figures.toml` remains an archive-oriented configuration.
 Its `dimsim-*` requests can generate the distribution subset into the new output
-root. See [report directories](report-directories.md) for migration: the example
-copy command requires generated inputs at those paths and does not move or
-regenerate any old products automatically. An existing dated geometry report
-can still be passed explicitly with `--report`.
+root. See [report directories](report-directories.md) for the output layout.

@@ -2,7 +2,7 @@
 
 New numerical reports and rendered figures belong under `project/outputs/`.
 Directory names are configuration values or explicit CLI arguments, not paths
-embedded in calculation or copying code. Run the commands below from `project/`.
+embedded in calculation code. Run the commands below from `project/`.
 
 | Product | Configuration / entry point | Recommended output |
 |---|---|---|
@@ -12,7 +12,6 @@ embedded in calculation or copying code. Run the commands below from `project/`.
 | Current training figures | `configs/visualization/training-current.toml` | `outputs/training-figures/figures/` |
 | Archive-oriented atomic figures | `configs/visualization/figures.toml` | `outputs/rendered-figures/figures/` |
 | Evaluation coverage | `phonetics coverage-report --input ... --manifest-sha256 ... --output ...` | `outputs/evaluation-coverage/` |
-| Presentation inputs | `tools/copy_presentation_figures.py` | `presentations/talks/results-2026/figures/` |
 
 TOML roots resolve relative to their configuration file. Unified input paths
 resolve relative to the JSON `base`; CLI path overrides resolve relative to
@@ -35,7 +34,7 @@ Changing an output setting does not migrate old directories. Existing
 dated `outputs/geometry-unified-*` products remain usable through explicit
 arguments. Historical manifests are never rewritten just to change a folder.
 
-## Generate and copy
+## Generate
 
 1. Render complete training figures using [training-figures.md](training-figures.md).
 2. For fresh DIMSIM distribution assets, generate only the requests
@@ -44,10 +43,6 @@ arguments. Historical manifests are never rewritten just to change a folder.
    `python -m phonetics render-figures --config configs/visualization/figures.toml --only dimsim-distributions,dimsim-overlap,dimsim-contributions`.
 3. Generate a new unified report if needed, or select an existing sealed edition
    explicitly. Coverage may also reuse an existing sealed report.
-4. Copy from the chosen output directories using the example in
-   [training-figures.md](training-figures.md). All sources must already exist;
-   the copier does not execute rendering. It overwrites matching assets and
-   leaves other destination files in place.
 
 This convention changes future destinations only; no training, rendering,
 report rebuilding, artifact moving or deletion occurs when editing configs.
